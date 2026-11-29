@@ -13,6 +13,8 @@ interface Stockage {
   type: TypeStockage;
   get<T>(cle: string): Promise<T | null>;
   set(cle: string, valeur: unknown, ttlSecondes?: number): Promise<void>;
+  /** Écrit seulement si la clé n'existe pas encore ; vrai si l'écriture a eu lieu. */
+  setSiAbsent(cle: string, valeur: unknown): Promise<boolean>;
   del(cle: string): Promise<void>;
   ajouterAEnsemble(cle: string, membre: string): Promise<void>;
   retirerDeEnsemble(cle: string, membre: string): Promise<void>;
@@ -41,6 +43,9 @@ function redis(url: string, jeton: string): Stockage {
       const v = JSON.stringify(valeur);
       if (ttl) await cmd("SET", cle, v, "EX", Math.ceil(ttl));
       else await cmd("SET", cle, v);
+    },
+    async setSiAbsent(cle, valeur) {
+      return (await cmd<string | null>("SET", cle, JSON.stringify(valeur), "NX")) === "OK";
     },
     async del(cle) {
       await cmd("DEL", cle);
@@ -108,6 +113,12 @@ function local(type: "fichier" | "memoire"): Stockage {
       const d = await charger();
       d[cle] = { v: valeur, ...(ttl ? { exp: Date.now() + ttl * 1000 } : {}) };
       await sauver();
+    },
+    async setSiAbsent(cle, valeur) {
+      if ((await lire(cle)) !== null) return false;
+      (await charger())[cle] = { v: valeur };
+      await sauver();
+      return true;
     },
     async del(cle) {
       const d = await charger();

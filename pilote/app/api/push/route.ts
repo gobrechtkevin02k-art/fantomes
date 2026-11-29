@@ -6,11 +6,11 @@ import { cleProfil, stockage } from "@/lib/serveur/stockage";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  return NextResponse.json({ configure: pushConfigure(), cle: clePubliqueVapid() });
+  return NextResponse.json({ configure: await pushConfigure(), cle: await clePubliqueVapid() });
 }
 
 export async function POST(req: Request) {
-  if (!pushConfigure()) return NextResponse.json({ erreur: "Notifications non configurées sur le serveur (clés VAPID)." }, { status: 501 });
+  if (!(await pushConfigure())) return NextResponse.json({ erreur: "Notifications non configurées sur le serveur (clés VAPID)." }, { status: 501 });
   const c = (await req.json().catch(() => ({}))) as { profilId?: string; subscription?: PushSubscription };
   const s = c.subscription;
   if (!cleProfil(c.profilId ?? "") || !s || typeof s.endpoint !== "string" || !s.endpoint.startsWith("https://") || !s.keys?.p256dh || !s.keys?.auth)

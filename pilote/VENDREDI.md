@@ -1,4 +1,4 @@
-# Pilote : tout ce qu'il reste à faire (mémo pour vendredi)
+# Pilote : tout ce qu'il reste à faire (mémo de mise en ligne)
 
 Ce mémo regroupe toutes tes idées déjà intégrées, les manipulations à faire de ton côté, dans l'ordre, et mes propositions d'améliorations.
 
@@ -6,7 +6,7 @@ Ce mémo regroupe toutes tes idées déjà intégrées, les manipulations à fai
 
 ## 0. Le code est sauvegardé
 
-Tout est sur GitHub, dépôt `fantomes`, branche `claude/winamax-betting-tool-uly3of` (dossier `pilote/`). Fantômes n'a pas été touché. Pour mettre Pilote en ligne, il suffira de fusionner cette branche ou de pointer Vercel dessus.
+Tout est sur GitHub, dépôt `fantomes`, branche `claude/winamax-betting-tool-uly3of` (dossier `pilote/`). Fantômes n'a pas été touché. **Pilote n'est pas encore sur la branche `main`**, celle que Vercel met en ligne : voir l'étape 3.0.
 
 ---
 
@@ -79,6 +79,9 @@ Tout se règle dans `lib/offres.ts` (prix, limites, textes) : une seule ligne à
 
 ## 3. Les manipulations, dans l'ordre
 
+### 3.0 Mettre Pilote sur la branche `main`
+Vercel met en ligne la branche `main` du dépôt, et Pilote n'y est pas encore. Demande à Claude « ouvre la pull request » : il prépare la fusion, tu n'as plus qu'à cliquer sur **Merge pull request** sur GitHub. Fantômes continue de fonctionner (son code n'est pas modifié, le dossier `pilote/` est ignoré par sa compilation).
+
 ### 3.1 Vercel
 1. Nouveau projet à partir du dépôt `fantomes`, **Root Directory : `pilote`**.
 2. Storage → créer une base **Upstash Redis** (gratuite) et la relier au projet : les variables sont ajoutées automatiquement.
@@ -88,8 +91,7 @@ Tout se règle dans `lib/offres.ts` (prix, limites, textes) : une seule ligne à
 | --- | --- |
 | `ODDS_API_KEY` | the-odds-api.com (gratuit pour tester ; l'offre 20 000 crédits est conseillée en production) |
 | `ANTHROPIC_API_KEY` | console.anthropic.com (analyste IA) |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | `npm run vapid` dans le dossier `pilote` (ou demande à Claude de les générer) |
-| `VAPID_SUBJECT` | `mailto:` suivi de ton adresse de contact |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | **rien à faire** : avec la base Upstash, Pilote crée ses clés de notification tout seul au premier lancement et les garde |
 | `CRON_SECRET` | une longue suite de caractères au hasard |
 | `STRIPE_SECRET_KEY` | tableau de bord Stripe (commence par `sk_test_` pour les essais) |
 | `STRIPE_WEBHOOK_SECRET` | Stripe → Développeurs → Webhooks (voir 3.4) |

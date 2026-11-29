@@ -75,7 +75,7 @@ export async function GET(req: Request) {
   const ancrage = await ancrerSiBesoin(maintenant).catch(() => null);
   const bilanPublie = await publierBilanDuJour(maintenant, new URL(req.url).origin).catch(() => false);
 
-  if (!pushConfigure()) return NextResponse.json({ ok: true, clotures, ancrage: ancrage?.jour ?? null, bilanPublie, info: "Notifications non configurées." });
+  if (!(await pushConfigure())) return NextResponse.json({ ok: true, clotures, ancrage: ancrage?.jour ?? null, bilanPublie, info: "Notifications non configurées." });
   for (const [id, etat] of etats) {
     try {
       const meta = (await st.get<MetaProfil>(`meta:${id}`)) ?? {};

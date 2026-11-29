@@ -216,7 +216,7 @@ export default function Reglages() {
                   chargement: "Vérification…",
                   non_supporte: "Ce navigateur ne gère pas les notifications.",
                   ios_installer: "Sur iPhone : installe d'abord Pilote (carte « Application mobile » ci-dessus), puis ouvre-la depuis son icône.",
-                  serveur_absent: "Le serveur n'a pas encore de clés de notification (VAPID).",
+                  serveur_absent: "Notifications indisponibles : le serveur a besoin d'une base de données (Upstash Redis) pour les activer.",
                   offre: "Incluses à partir de l'offre Essentiel (récap du matin) et Pro (heures de jeu, résultats).",
                   refuse: "Bloquées dans les réglages du navigateur.",
                   inactif: "Désactivées sur cet appareil.",

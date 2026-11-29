@@ -139,7 +139,7 @@ npm test                     # tests du moteur
    - `ODDS_API_KEY` : ta clé The Odds API (500 crédits gratuits par mois) ;
    - `APP_PASSWORD` : un mot de passe, pour que personne d'autre n'utilise ton quota (fortement conseillé) ;
    - `ANTHROPIC_API_KEY` *(facultatif)* : active l'analyste IA ;
-   - pour les notifications : `VAPID_PUBLIC_KEY` et `VAPID_PRIVATE_KEY` (génère-les avec `npm run vapid`), `VAPID_SUBJECT` (ex. `mailto:toi@exemple.fr`), `CRON_SECRET` (une longue chaîne au hasard) ;
+   - pour les notifications : `CRON_SECRET` (une longue chaîne au hasard). Les clés VAPID sont créées et gardées automatiquement dans la base au premier lancement ; `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` et `VAPID_SUBJECT` restent possibles pour imposer les tiennes (`npm run vapid`) ;
    - une base **Upstash Redis** gratuite (Vercel → Storage → Upstash) : elle ajoute `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (ou `KV_REST_API_URL` / `KV_REST_API_TOKEN`). Sans elle, pas de synchronisation ni de notifications appli fermée.
 3. Déploie, puis ouvre l'URL sur ton téléphone et « Ajouter à l'écran d'accueil ».
 4. **Réveil de l'agent.** `vercel.json` déclare un passage quotidien (vers 7h, heure de Paris en hiver), c'est le maximum autorisé par l'offre gratuite de Vercel. Pour les notifications à l'heure de jeu, crée une tâche gratuite sur [cron-job.org](https://cron-job.org) qui appelle toutes les 15 minutes `https://ton-site.vercel.app/api/cron` avec l'en-tête `Authorization: Bearer <CRON_SECRET>` (ou l'URL `…/api/cron?cle=<CRON_SECRET>`).

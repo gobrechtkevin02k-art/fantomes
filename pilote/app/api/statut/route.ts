@@ -12,7 +12,7 @@ export async function GET() {
     ia: iaConfiguree(),
     modeleIA: MODELE_ANALYSE,
     stockage: stockage().type,
-    push: pushConfigure(),
+    push: await pushConfigure(),
     cron: !!process.env.CRON_SECRET,
   });
 }
