@@ -20,6 +20,16 @@ export interface SessionResumee {
   total: number;
   boostes?: number;
   envoye?: boolean;
+  cles?: string[]; // une clé par pari (sélections jouées) : sert à repérer les nouvelles occasions
+  details?: DetailPari[];
+}
+
+export interface DetailPari {
+  cle: string;
+  libelle: string;
+  match: string;
+  cote: number;
+  mise: number;
 }
 
 export interface PlanResume {
@@ -38,7 +48,15 @@ export interface MetaProfil {
   reglesNotifies?: string[]; // paris dont le résultat a déjà été notifié
   alertesDirect?: Record<string, Conseil>; // dernier conseil de cash-out notifié par pari
   rappelSynchro?: string; // jour du dernier rappel de synchronisation (compte public)
+  occasions?: { jour: string; cles: string[] }; // occasions déjà annoncées aujourd'hui
 }
+
+export interface OptionsTache {
+  scan?: boolean; // passe de surveillance des cotes (décidée par le cron selon l'intervalle et les crédits)
+}
+
+/** Heures où l'agent peut annoncer une occasion (pas de réveil la nuit). */
+export const HEURES_ALERTES = { debut: 8, fin: 23 };
 
 export interface NotificationAgent {
   titre: string;
@@ -67,11 +85,22 @@ export function resumerPlan(plan: Plan, jour: string, source: PlanResume["source
       nb: s.items.length,
       total: Math.round(s.total * 100) / 100,
       boostes: s.items.filter((i) => i.boost > 1.001).length,
+      cles: s.items.map(clePari),
+      details: s.items.map((i) => ({
+        cle: clePari(i),
+        libelle: i.selections.map((x) => x.label).join(" + "),
+        match: i.selections.map((x) => `${x.home} – ${x.away}`).join(" + "),
+        cote: Math.round(i.cote * 100) / 100,
+        mise: i.mise,
+      })),
     })),
     calculeLe: new Date(maintenant).toISOString(),
     source,
   };
 }
+
+/** Identifiant stable d'un pari du plan : ses sélections. */
+export const clePari = (i: { selections: { id: string }[] }) => i.selections.map((x) => x.id).sort().join("+");
 
 /** Conserve les drapeaux « déjà notifié » quand un nouveau plan remplace l'ancien. */
 export function fusionnerPlans(ancien: PlanResume | undefined, nouveau: PlanResume): PlanResume {
@@ -96,6 +125,7 @@ export async function tacheProfil(
   maintenant: number,
   deps: Dependances,
   droits: Droits = droitsDe("elite"),
+  opts: OptionsTache = {},
 ): Promise<{ notifications: NotificationAgent[]; meta: MetaProfil }> {
   const meta: MetaProfil = {
     ...metaInitiale,
@@ -144,6 +174,45 @@ export async function tacheProfil(
         url: "/",
         tag: `matin-${jour}`,
       });
+    }
+  }
+
+  // 1 bis. Surveillance dans la journée : les cotes bougent, une occasion peut apparaître à tout moment.
+  // Le cron ne lance cette passe que de temps en temps (intervalle réglable) et tant qu'il reste des crédits.
+  const alertesActives = opts.scan && droits.notifHeureJeu && r.conseiller.alertesValeur !== false;
+  if (alertesActives && heure >= HEURES_ALERTES.debut && heure < HEURES_ALERTES.fin && meta.matinEnvoye === jour) {
+    const events = await deps.cotes(r.sports, r.marches).catch(() => [] as SportEvent[]);
+    if (events.length) {
+      const selections = construireSelections(events, { maintenant });
+      const bk = calculerBankroll(etat);
+      const ctx = { reglages: r, poches: bk.poches, total: bk.total, protections: protections(r, etat.paris, bk, maintenant) };
+      const plan = planDuJour(selections, ctx, etat.paris, maintenant, { limiteParJour: droits.parisParJour, conviction: droits.conviction });
+      const nouveau = resumerPlan(plan, jour, "serveur", maintenant);
+      // Déjà connu : ce que le plan précédent contenait et ce qui a déjà été annoncé aujourd'hui.
+      // Un plan précédent sans clés (ancienne version de l'appli) sert seulement de point de départ.
+      const ancienSansCles = meta.plan?.jour === jour && meta.plan.sessions.some((x) => !x.cles);
+      const connues = new Set([...(meta.plan?.jour === jour ? meta.plan.sessions.flatMap((x) => x.cles ?? []) : []), ...(meta.occasions?.jour === jour ? meta.occasions.cles : [])]);
+      const nouvelles = nouveau.sessions.flatMap((x) => (x.details ?? []).filter((d) => !connues.has(d.cle)).map((d) => ({ d, session: x })));
+      meta.plan = fusionnerPlans(meta.plan, nouveau);
+      meta.occasions = { jour, cles: [...new Set([...connues, ...nouveau.sessions.flatMap((x) => x.cles ?? [])])] };
+      if (nouvelles.length && !ancienSansCles && nouveau.verdict === "jouer") {
+        const { d, session } = nouvelles[0];
+        const maintenantAJouer = session.id.endsWith("maintenant");
+        const autres = nouvelles.length - 1;
+        if (maintenantAJouer) for (const x of meta.plan.sessions) if (x.id === session.id) x.envoye = true;
+        notifications.push({
+          titre: `💡 Nouvelle occasion : ${d.libelle}`,
+          texte:
+            `${d.match} : Winamax paie ${String(d.cote).replace(".", ",")}, au-dessus du juste prix. Mise conseillée ${eur(d.mise)}, ` +
+            (maintenantAJouer ? "à jouer maintenant." : `je te préviens à ${session.libelle}.`) +
+            (autres > 0 ? ` (+${autres} autre${autres > 1 ? "s" : ""})` : ""),
+          url: `/?rafraichir=1&session=${encodeURIComponent(session.id)}`,
+          tag: `occasion-${d.cle}`.slice(0, 120),
+          ...(maintenantAJouer
+            ? { actions: [{ action: "valider", title: "Valider" }], urlAction: `/?rafraichir=1&session=${encodeURIComponent(session.id)}&valider=1`, badge: session.nb }
+            : {}),
+        });
+      }
     }
   }
 

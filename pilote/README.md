@@ -32,6 +32,11 @@ Le conseiller prend les décisions finales et les explique en français, à la p
 Une fois les notifications activées (Réglages → Notifications), un agent côté serveur, appelé toutes les 15 minutes :
 - à **7h** (heure réglable), si l'appli n'a pas encore été ouverte, envoie le bilan de la nuit et le plan du jour ;
 - à **chaque heure de jeu**, envoie « ⏰ 18h55 : c'est l'heure de jouer — 2 paris prêts pour 8,40 € ». La notification ouvre directement la session, il ne reste qu'à toucher **Valider**.
+- **dans la journée (8h-23h)**, revérifie les cotes toutes les heures (`SCAN_INTERVALLE_MIN`) et envoie « 💡 Nouvelle occasion » dès que Winamax paie un pari au-dessus du juste prix, avec la mise conseillée (offre Pro et plus, désactivable dans Réglages → Conseiller). Chaque occasion n'est annoncée qu'une fois.
+
+**Économie de crédits The Odds API.** La liste des sports et la liste des matchs sont gratuites : Pilote ne demande les cotes (payantes) que pour les championnats qui ont un match à venir (dans les 36 heures pour l'agent). Winamax ne fournit que le 1N2 dans ces données : c'est le seul marché demandé par défaut. La surveillance s'arrête d'elle-même quand il reste moins de `SCAN_RESERVE_CREDITS` crédits (150 par défaut). Compter environ 10 000 crédits par mois avec la surveillance horaire : l'offre 20 000 crédits suffit.
+
+**Championnats suivis par défaut** : les grands championnats européens et leurs deuxièmes divisions (Ligue 2, Championship, LaLiga 2, Serie B, 2. Bundesliga), Portugal, Pays-Bas, Belgique, Turquie, les trois coupes d'Europe, NBA, Euroleague, NHL, et tout le tennis ATP et WTA en cours (`tennis_atp` et `tennis_wta` sont remplacés par les tournois du moment). Winamax ajuste ses cotes plus lentement sur les championnats moins exposés : c'est là que les occasions sont les plus fréquentes.
 
 Sur iPhone, les notifications web demandent d'abord d'ajouter Pilote à l'écran d'accueil (Partager → « Sur l'écran d'accueil »).
 
