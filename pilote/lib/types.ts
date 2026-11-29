@@ -197,6 +197,7 @@ export interface ReglagesConseiller {
   analyseAuto: boolean; // afficher automatiquement l'analyse complète de l'IA
   modeSimple: boolean; // interface épurée : lire et cliquer
   heureRecap: number; // heure du récapitulatif du matin (0-23)
+  alertesValeur: boolean; // l'agent surveille les cotes dans la journée et prévient dès qu'une occasion apparaît
   fuseau: string; // fuseau horaire IANA
 }
 

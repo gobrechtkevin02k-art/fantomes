@@ -18,7 +18,7 @@ export function reglagesParDefaut(): Reglages {
     miseMin: 0.1,
     arrondi: 0.1,
     sports: SPORTS_PAR_DEFAUT,
-    marches: ["h2h", "totals"],
+    marches: ["h2h"], // Winamax ne fournit que le 1N2 dans les données de The Odds API
     classique: { coteMin: 1.3, coteMax: 3.2, confianceMin: 60, edgeMin: 0.01 },
     objectifCote: { cible: 10, horizonJours: 7, jambesMax: 8, coteJambeMax: 3.5, confianceMin: 45 },
     jackpot: { coteMin: 20, cibleCombo: 100, misePct: 2 },
@@ -31,6 +31,7 @@ export function reglagesParDefaut(): Reglages {
       analyseAuto: false,
       modeSimple: true,
       heureRecap: 7,
+      alertesValeur: true,
       fuseau: fuseauNavigateur(),
     },
   };

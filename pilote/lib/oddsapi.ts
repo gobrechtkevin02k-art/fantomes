@@ -3,12 +3,13 @@
 
 import "server-only";
 import type { Bookmaker, MarketKey, Quota, ScoreEvent, SportEvent, SportInfo } from "./types";
-import { BOOKMAKERS_API } from "./sports";
+import { BOOKMAKERS_API, developperSports } from "./sports";
 
 const BASE = "https://api.the-odds-api.com/v4";
 const TTL_COTES = 10 * 60_000;
 const TTL_SCORES = 5 * 60_000; // court : les scores servent au suivi en temps réel
 const TTL_SPORTS = 6 * 3_600_000;
+const TTL_EVENEMENTS = 20 * 60_000;
 
 interface Entree<T> {
   t: number;
@@ -133,6 +134,46 @@ interface ApiSport {
 export async function sportsLive(): Promise<SportInfo[]> {
   const data = await appeler<ApiSport[]>("/sports", {}, TTL_SPORTS);
   return data.map((s) => ({ key: s.key, group: s.group, title: s.title, active: s.active, outrights: s.has_outrights }));
+}
+
+// ---------------------------------------------------------------------------
+// Économie de crédits : la liste des sports et la liste des matchs d'un sport sont gratuites chez
+// The Odds API. On s'en sert pour ne demander les cotes (payantes) que là où il y a des matchs.
+
+interface ApiEventSimple {
+  id: string;
+  commence_time: string;
+}
+
+/** Dates de début des matchs à venir d'un sport (gratuit). */
+export async function evenementsLive(sport: string): Promise<string[]> {
+  const data = await appeler<ApiEventSimple[]>(`/sports/${sport}/events`, { dateFormat: "iso" }, TTL_EVENEMENTS);
+  return data.map((e) => e.commence_time);
+}
+
+/**
+ * Sports à interroger : les groupes (tennis_atp…) remplacés par les tournois en cours, puis seulement
+ * ceux qui ont au moins un match dans les `heures` à venir. En cas d'erreur sur la liste des matchs,
+ * le sport est gardé (mieux vaut dépenser un crédit que rater une occasion).
+ */
+export async function sportsAvecMatchs(sports: string[], maintenant: number, heures = 24 * 21): Promise<string[]> {
+  const actifs = sports.some((s) => s.startsWith("tennis_")) ? await sportsLive().catch(() => []) : [];
+  const liste = developperSports(sports, actifs);
+  const limite = maintenant + heures * 3_600_000;
+  const garder = await Promise.all(
+    liste.map(async (s) => {
+      try {
+        const dates = await evenementsLive(s);
+        return dates.some((d) => {
+          const t = Date.parse(d);
+          return t > maintenant && t <= limite;
+        });
+      } catch {
+        return true;
+      }
+    }),
+  );
+  return liste.filter((_, i) => garder[i]);
 }
 
 // ---------------------------------------------------------------------------

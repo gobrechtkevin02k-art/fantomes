@@ -73,12 +73,15 @@ export default function Accueil() {
   const { bk, prot } = useCalculs();
 
   const [sessionCible, setSessionCible] = useState<string | null>(null);
+  const { rafraichir } = useDonnees();
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("session");
-    if (id) {
-      setSessionCible(id);
-      window.history.replaceState(null, "", "/");
-    }
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get("session");
+    // Une alerte « nouvelle occasion » demande des cotes fraîches : celles gardées sur le téléphone peuvent dater.
+    if (q.get("rafraichir") === "1") void rafraichir(true);
+    if (id) setSessionCible(id);
+    if (id || q.has("rafraichir")) window.history.replaceState(null, "", "/");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const stats = useMemo(() => statistiques(etat.paris), [etat.paris]);
   const enCours = etat.paris.filter((p) => p.statut === "en_cours");

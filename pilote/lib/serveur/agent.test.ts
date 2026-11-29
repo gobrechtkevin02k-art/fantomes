@@ -86,3 +86,44 @@ describe("agent autonome", () => {
     expect(decouverte.notifications).toHaveLength(0);
   });
 });
+
+describe("alertes occasions (surveillance dans la journée)", () => {
+  const t = Date.parse("2026-11-17T09:00:00Z"); // 10h à Paris
+  const depsT = { cotes: async (s: string[]) => coteDemo(s, t), scores: async (s: string[]) => scoresDemo(s, t) };
+  const vide = (): MetaProfil => ({
+    matinEnvoye: "2026-11-17",
+    derniereOuverture: "2026-11-17T06:30:00Z",
+    plan: { jour: "2026-11-17", verdict: "repos", message: "", calculeLe: "2026-11-17T06:00:00Z", source: "serveur", sessions: [] },
+  });
+  const occasions = (n: { tag: string }[]) => n.filter((x) => x.tag.startsWith("occasion-"));
+
+  it("annonce une nouvelle occasion une seule fois, avec la mise et des cotes fraîches à l'ouverture", async () => {
+    const a = await tacheProfil(etat(), vide(), t, depsT, droitsDe("pro"), { scan: true });
+    const alertes = occasions(a.notifications);
+    expect(alertes).toHaveLength(1);
+    expect(alertes[0].titre).toContain("Nouvelle occasion");
+    expect(alertes[0].texte).toMatch(/Mise conseillée/);
+    expect(alertes[0].url).toContain("rafraichir=1");
+    expect(a.meta.occasions?.cles.length).toBeGreaterThan(0);
+    // Passe suivante : rien de nouveau, rien d'annoncé.
+    const b = await tacheProfil(etat(), a.meta, t + 60 * 60_000, depsT, droitsDe("pro"), { scan: true });
+    expect(occasions(b.notifications)).toHaveLength(0);
+  });
+
+  it("se tait sans passe de surveillance, la nuit, sur l'offre Découverte ou si l'alerte est désactivée", async () => {
+    expect(occasions((await tacheProfil(etat(), vide(), t, depsT, droitsDe("pro"))).notifications)).toHaveLength(0);
+    expect(occasions((await tacheProfil(etat(), vide(), Date.parse("2026-11-17T22:30:00Z"), depsT, droitsDe("pro"), { scan: true })).notifications)).toHaveLength(0);
+    expect(occasions((await tacheProfil(etat(), vide(), t, depsT, droitsDe("decouverte"), { scan: true })).notifications)).toHaveLength(0);
+    const sans = etat();
+    sans.reglages.conseiller.alertesValeur = false;
+    expect(occasions((await tacheProfil(sans, vide(), t, depsT, droitsDe("pro"), { scan: true })).notifications)).toHaveLength(0);
+  });
+
+  it("un plan venu d'une ancienne version de l'appli sert de point de départ, sans fausse alerte", async () => {
+    const ancien = vide();
+    ancien.plan = { ...ancien.plan!, verdict: "jouer", source: "client", sessions: [{ id: "2026-11-17-maintenant", heure: "2026-11-17T09:00:00Z", libelle: "maintenant", nb: 1, total: 5 }] };
+    const a = await tacheProfil(etat(), ancien, t, depsT, droitsDe("pro"), { scan: true });
+    expect(occasions(a.notifications)).toHaveLength(0);
+    expect(a.meta.occasions?.cles.length).toBeGreaterThan(0);
+  });
+});

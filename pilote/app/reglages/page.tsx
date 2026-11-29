@@ -59,8 +59,8 @@ function ChampNombre({
 
 const MARCHES: { k: MarketKey; l: string; d: string }[] = [
   { k: "h2h", l: "Vainqueur (1N2)", d: "Le marché le plus liquide et le mieux estimé." },
-  { k: "totals", l: "Plus / Moins", d: "Nombre de buts ou de points." },
-  { k: "spreads", l: "Handicap", d: "Utile surtout au basket et au football américain." },
+  { k: "totals", l: "Plus / Moins", d: "Nombre de buts ou de points. Winamax ne le fournit pas dans nos données : l'activer coûte des crédits sans créer d'occasions." },
+  { k: "spreads", l: "Handicap", d: "Même chose : pas fourni pour Winamax aujourd'hui, à laisser désactivé." },
 ];
 
 /** Code personnel : identifie le compte (synchronisation, accès du propriétaire, compte public). Toujours visible. */
@@ -176,11 +176,13 @@ export default function Reglages() {
             [
               ["modeSimple", "Mode simple", "Interface épurée : tu lis et tu cliques. Les chiffres détaillés restent accessibles d'un geste."],
               ["conviction", "Le conseiller peut relever les mises", "Quand l'indice de confiance et la cote sont exceptionnels, il mise plus que la gestion de bankroll, sans jamais dépasser le plafond de sécurité de ton profil."],
+              ["alertesValeur", "Me prévenir dès qu'une occasion apparaît", "Dans la journée, je revérifie les cotes régulièrement : si Winamax se met à payer un pari au-dessus du juste prix, tu reçois une notification avec la mise conseillée."],
               ["attendreCompos", "Attendre les compositions (football)", "Il programme les paris de foot environ une heure avant le match, une fois les compositions officielles connues, sauf si la cote risque de baisser."],
               ["analyseAuto", "Afficher automatiquement l'analyse complète de l'IA", "Sinon, un bouton « Voir l'analyse complète » te laisse l'ouvrir quand tu veux. Chaque analyse a un coût d'API."],
             ] as [keyof ReglagesConseiller, string, string][]
           ).map(([k, l, d]) => {
-            const test: ((x: Droits) => boolean) | null = k === "conviction" ? (x) => x.conviction : k === "analyseAuto" ? (x) => x.analysesIAParJour > 0 : null;
+            const test: ((x: Droits) => boolean) | null =
+              k === "conviction" ? (x) => x.conviction : k === "analyseAuto" ? (x) => x.analysesIAParJour > 0 : k === "alertesValeur" ? (x) => x.notifHeureJeu : null;
             const bloque = test !== null && !test(droits);
             return (
               <div key={k} className="flex items-start justify-between gap-4 py-3 first:pt-0">

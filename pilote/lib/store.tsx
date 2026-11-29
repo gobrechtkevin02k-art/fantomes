@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { EtatApp, Mouvement, Pari, Reglages, ReleveSolde } from "./types";
 import { uid } from "./format";
 import { reglagesParDefaut } from "./reglages";
+import { ANCIENS_SPORTS_PAR_DEFAUT, SPORTS_PAR_DEFAUT } from "./sports";
 
 export { reglagesParDefaut };
 
@@ -25,7 +26,7 @@ function fusionner(brut: unknown): EtatApp {
     profilId: typeof e.profilId === "string" && e.profilId ? e.profilId : base.profilId,
     derniereVisite: typeof e.derniereVisite === "string" ? e.derniereVisite : null,
     majLe: typeof e.majLe === "string" ? e.majLe : base.majLe,
-    reglages: {
+    reglages: migrerReglages({
       ...base.reglages,
       ...r,
       allocation: { ...base.reglages.allocation, ...(r.allocation ?? {}) },
@@ -33,12 +34,26 @@ function fusionner(brut: unknown): EtatApp {
       objectifCote: { ...base.reglages.objectifCote, ...(r.objectifCote ?? {}) },
       jackpot: { ...base.reglages.jackpot, ...(r.jackpot ?? {}) },
       conseiller: { ...base.reglages.conseiller, ...(r.conseiller ?? {}) },
-    },
+    }),
     paris: Array.isArray(e.paris) ? e.paris : [],
     releves: Array.isArray(e.releves) ? e.releves : [],
     mouvements: Array.isArray(e.mouvements) ? e.mouvements : [],
     onboarding: !!e.onboarding,
   };
+}
+
+const memesElements = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+/**
+ * Met à jour les réglages restés sur les anciennes valeurs par défaut : plus de championnats suivis,
+ * et le 1N2 seul (Winamax ne fournit pas les autres marchés : les demander coûtait des crédits pour rien).
+ * Les choix faits à la main ne sont pas touchés.
+ */
+export function migrerReglages(r: Reglages): Reglages {
+  let out = r;
+  if (memesElements(r.sports, ANCIENS_SPORTS_PAR_DEFAUT)) out = { ...out, sports: [...SPORTS_PAR_DEFAUT] };
+  if (memesElements(r.marches, ["h2h", "totals"])) out = { ...out, marches: ["h2h"] };
+  return out;
 }
 
 const horodater = (e: EtatApp): EtatApp => ({ ...e, majLe: new Date().toISOString() });
