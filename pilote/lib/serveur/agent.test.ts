@@ -95,7 +95,7 @@ describe("alertes occasions (surveillance dans la journée)", () => {
     derniereOuverture: "2026-11-17T06:30:00Z",
     plan: { jour: "2026-11-17", verdict: "repos", message: "", calculeLe: "2026-11-17T06:00:00Z", source: "serveur", sessions: [] },
   });
-  const occasions = (n: { tag: string }[]) => n.filter((x) => x.tag.startsWith("occasion-"));
+  const occasions = <T extends { tag: string }>(n: T[]) => n.filter((x) => x.tag.startsWith("occasion-"));
 
   it("annonce une nouvelle occasion une seule fois, avec la mise et des cotes fraîches à l'ouverture", async () => {
     const a = await tacheProfil(etat(), vide(), t, depsT, droitsDe("pro"), { scan: true });

@@ -21,13 +21,49 @@ let dernierQuota: Quota = { remaining: null, used: null };
 export const cleApi = () => process.env.ODDS_API_KEY?.trim() || "";
 export const cleSportValide = (s: string) => /^[a-z0-9_]{2,80}$/.test(s);
 
+// The Odds API refuse les rafales (« 429 Requests are too frequent ») : les demandes partent au plus
+// deux à la fois, espacées, et un refus pour cause de rafale est retenté après une courte pause.
+const EN_PARALLELE = 2;
+const ESPACEMENT_MS = 200;
+let enCours = 0;
+let dernierDepart = 0;
+const attente: (() => void)[] = [];
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function obtenirPlace(): Promise<void> {
+  if (enCours >= EN_PARALLELE) await new Promise<void>((r) => attente.push(r));
+  enCours++;
+  const delai = dernierDepart + ESPACEMENT_MS - Date.now();
+  dernierDepart = Math.max(Date.now(), dernierDepart + ESPACEMENT_MS);
+  if (delai > 0) await pause(delai);
+}
+
+function libererPlace() {
+  enCours--;
+  attente.shift()?.();
+}
+
+async function envoyerEspace(url: string): Promise<Response> {
+  for (let essai = 0; ; essai++) {
+    await obtenirPlace();
+    let res: Response;
+    try {
+      res = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
+    } finally {
+      libererPlace();
+    }
+    if (res.status !== 429 || essai >= 3) return res;
+    await pause(1000 * 2 ** essai); // 1 s, 2 s, 4 s
+  }
+}
+
 async function appeler<T>(chemin: string, params: Record<string, string>, ttl: number): Promise<T> {
   const cleCache = `${chemin}?${new URLSearchParams(params).toString()}`;
   const hit = cache.get(cleCache) as Entree<T> | undefined;
   if (hit && Date.now() - hit.t < ttl) return hit.data;
 
   const url = `${BASE}${chemin}?${new URLSearchParams({ ...params, apiKey: cleApi() }).toString()}`;
-  const res = await fetch(url, { cache: "no-store", headers: { Accept: "application/json" } });
+  const res = await envoyerEspace(url);
   const rem = res.headers.get("x-requests-remaining");
   const used = res.headers.get("x-requests-used");
   if (rem !== null || used !== null) dernierQuota = { remaining: rem !== null ? Number(rem) : null, used: used !== null ? Number(used) : null };

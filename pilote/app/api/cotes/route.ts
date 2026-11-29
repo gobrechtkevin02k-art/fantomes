@@ -6,6 +6,7 @@ import type { MarketKey, OddsResponse } from "@/lib/types";
 import { stockage, stockagePersistant } from "@/lib/serveur/stockage";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60; // les demandes à The Odds API sont espacées : une première passe complète prend quelques secondes
 
 const MARCHES: MarketKey[] = ["h2h", "totals", "spreads"];
 
