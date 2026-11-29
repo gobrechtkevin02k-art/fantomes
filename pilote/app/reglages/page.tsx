@@ -63,6 +63,21 @@ const MARCHES: { k: MarketKey; l: string; d: string }[] = [
   { k: "spreads", l: "Handicap", d: "Utile surtout au basket et au football américain." },
 ];
 
+/** Code personnel : identifie le compte (synchronisation, accès du propriétaire, compte public). Toujours visible. */
+function CodePersonnel({ code, onCopie }: { code: string; onCopie: () => void }) {
+  return (
+    <div>
+      <div className="mb-1 text-[13px] text-doux">Ton code personnel (garde-le secret)</div>
+      <div className="flex items-center gap-2">
+        <code className="num min-w-0 flex-1 truncate rounded-xl bg-surface-2 px-3 py-2.5 text-[13px]">{code}</code>
+        <Bouton variante="contour" className="min-h-10" onClick={() => navigator.clipboard?.writeText(code).then(onCopie)}>
+          Copier
+        </Bouton>
+      </div>
+    </div>
+  );
+}
+
 export default function Reglages() {
   const { etat, majReglages, remplacer, reinitialiser, ajouterMouvement } = useStore();
   const { source, quota, majLe, erreursApi, rafraichir, notifier, statut, abonnement, droits } = useDonnees();
@@ -265,23 +280,18 @@ export default function Reglages() {
       <Carte>
         <Titre sous="Pour retrouver tes données sur un autre appareil et permettre à l'agent de travailler appli fermée.">Synchronisation</Titre>
         {!droits.synchro ? (
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-[13px] text-doux">La synchronisation multi-appareils est incluse à partir de l&apos;offre Essentiel.</p>
-            <Verrou test={(x) => x.synchro} className="shrink-0" />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[13px] text-doux">La synchronisation multi-appareils est incluse à partir de l&apos;offre Essentiel.</p>
+              <Verrou test={(x) => x.synchro} className="shrink-0" />
+            </div>
+            <CodePersonnel code={etat.profilId} onCopie={() => notifier("Code copié.", "info")} />
           </div>
         ) : statut?.stockage === "memoire" ? (
           <p className="text-[13px] text-doux">Pas de stockage serveur durable : ajoute une base Upstash Redis (gratuite) pour activer la synchronisation et les notifications appli fermée.</p>
         ) : (
           <div className="space-y-3">
-            <div>
-              <div className="mb-1 text-[13px] text-doux">Ton code personnel (garde-le secret)</div>
-              <div className="flex items-center gap-2">
-                <code className="num min-w-0 flex-1 truncate rounded-xl bg-surface-2 px-3 py-2.5 text-[13px]">{etat.profilId}</code>
-                <Bouton variante="contour" className="min-h-10" onClick={() => navigator.clipboard?.writeText(etat.profilId).then(() => notifier("Code copié.", "info"))}>
-                  Copier
-                </Bouton>
-              </div>
-            </div>
+            <CodePersonnel code={etat.profilId} onCopie={() => notifier("Code copié.", "info")} />
             <div className="flex items-end gap-2">
               <Champ className="flex-1" label="Reprendre depuis un autre appareil" placeholder="Colle ton code ici" value={code} onChange={(e) => setCode(e.target.value.trim())} />
               <Bouton
