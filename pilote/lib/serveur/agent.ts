@@ -207,12 +207,15 @@ export async function tacheProfil(
         if (maintenantAJouer) for (const x of meta.plan.sessions) if (x.id === session.id) x.envoye = true;
         const pronostic = modeIndice(r) === "probabilite";
         const coteTxt = String(d.cote).replace(".", ",");
+        const combine = d.libelle.includes(" + ");
         notifications.push({
-          titre: pronostic ? `💡 Nouveau pronostic : ${d.libelle}` : `💡 Nouvelle occasion : ${d.libelle}`,
+          titre: combine ? `💡 Nouveau combiné à ${coteTxt}` : pronostic ? `💡 Nouveau pronostic : ${d.libelle}` : `💡 Nouvelle occasion : ${d.libelle}`,
           texte:
-            (pronostic && d.proba
-              ? `${d.match} : ${Math.floor(d.proba * 100)} % de chances de gagner selon le marché, cote Winamax ${coteTxt}. Mise conseillée ${eur(d.mise)}, `
-              : `${d.match} : Winamax paie ${coteTxt}, au-dessus du juste prix. Mise conseillée ${eur(d.mise)}, `) +
+            (combine
+              ? `${d.libelle} (${d.match}) : ${d.proba ? `${Math.floor(d.proba * 100)} % de chances que tout passe` : "combiné"}, cote ${coteTxt}. Mise conseillée ${eur(d.mise)}, `
+              : pronostic && d.proba
+                ? `${d.match} : ${Math.floor(d.proba * 100)} % de chances de gagner selon le marché, cote Winamax ${coteTxt}. Mise conseillée ${eur(d.mise)}, `
+                : `${d.match} : Winamax paie ${coteTxt}, au-dessus du juste prix. Mise conseillée ${eur(d.mise)}, `) +
             (maintenantAJouer ? "à jouer maintenant." : `je te préviens à ${session.libelle}.`) +
             (autres > 0 ? ` (+${autres} autre${autres > 1 ? "s" : ""})` : ""),
           url: `/?rafraichir=1&session=${encodeURIComponent(session.id)}`,

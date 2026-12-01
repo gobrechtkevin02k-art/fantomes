@@ -8,6 +8,7 @@ import type { AnalyseIA, Pari, Selection, VerdictIA } from "../types";
 import { arrondir, MISE_MAX_PCT, planClassique, type ContexteMise, type ResultatMise } from "./mise";
 import { clamp } from "./proba";
 import { indiceClassique, modeIndice } from "./valeur";
+import { combinerPronostics, JAMBES_MAX_DEFAUT } from "./pronostics";
 import { aHeure, cleJour, debutJour, hhmm, jourRelatif, parties } from "./temps";
 import { cote, eur, eurSigne, pct, pctSigne } from "../format";
 
@@ -174,7 +175,7 @@ export function avisSelection(
 // haut risque, ils restent disponibles mais sans plan, sans mise relevée et sans notification.
 export interface ItemPlan {
   id: string;
-  type: "simple";
+  type: "simple" | "combine";
   mode: "classique";
   selections: Selection[];
   cote: number;
@@ -278,9 +279,51 @@ export function planDuJour(selections: Selection[], ctxInitial: ContexteMise, pa
     });
   }
 
+  // 1 bis. Pronostics avec cote minimum par pari : regroupement en combinés qui atteignent la cote voulue.
+  const pronostics = modeIndice(r) === "probabilite";
+  const cible = r.classique.coteCible ?? 1;
+  if (pronostics && cible > 1) {
+    const parSelection = new Map(items.map((i) => [i.selections[0].id, i]));
+    const combos = combinerPronostics(
+      items.map((i) => i.selections[0]),
+      cible,
+      r.classique.jambesMax ?? JAMBES_MAX_DEFAUT,
+      tz,
+    );
+    const assembles: ItemPlan[] = combos.map((c) => {
+      const jambes = c.jambes.map((j) => parSelection.get(j.id)!);
+      if (jambes.length === 1) return jambes[0];
+      const premier = [...jambes].sort((a, b) => Date.parse(a.heure) - Date.parse(b.heure))[0];
+      const mise = Math.min(...jambes.map((j) => j.mise));
+      const t = Date.parse(premier.heure);
+      return {
+        id: c.jambes.map((j) => j.id).join("+"),
+        type: "combine",
+        mode: "classique",
+        selections: c.jambes,
+        cote: c.cote,
+        mise,
+        miseBase: mise,
+        boost: 1,
+        confiance: Math.floor(c.probaJuste * 1000) / 10,
+        edge: c.edge,
+        proba: c.probaJuste,
+        heure: premier.heure,
+        message:
+          `Combiné de ${c.jambes.length} pronostics : ${c.jambes.map((j) => `${j.label} (${Math.floor(j.fairProb * 100)} %)`).join(" + ")}. ` +
+          `Cote ${cote(c.cote)}, ${Math.floor(c.probaJuste * 100)} % de chances que tout passe : je mise ${eur(mise)}. ` +
+          (t <= maintenant + 5 * MIN ? "On peut le jouer dès maintenant." : `Rendez-vous à ${hhmm(t, tz)}.`),
+        avis: premier.avis,
+      };
+    });
+    // Les pronostics qui n'entrent dans aucun pari à la cote voulue sont laissés de côté.
+    const utilises = new Set(combos.flatMap((c) => c.jambes.map((j) => j.id)));
+    for (const i of items) if (!utilises.has(i.selections[0].id)) ecartes.push({ selection: i.selections[0], raison: `Ne permet pas d'atteindre la cote de ${cote(cible)}, seul ou en combiné, ce jour-là.` });
+    items.splice(0, items.length, ...assembles);
+  }
+
   // 2. Respect de l'argent en jeu maximum.
   // Classement : en pronostics, le plus probable d'abord ; en valeur, le meilleur gain attendu d'abord.
-  const pronostics = modeIndice(r) === "probabilite";
   const merite = (i: ItemPlan) => (pronostics ? i.confiance : i.mise * i.edge);
   items.sort((a, b) => Date.parse(a.heure) - Date.parse(b.heure) || merite(b) - merite(a));
   let reste = prot.expositionRestante;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { coteDemo, scoresDemo } from "../demo";
 import { etatInitial } from "../store";
-import type { EtatApp } from "../types";
+import type { EtatApp, SportEvent } from "../types";
 import { tacheProfil, type MetaProfil } from "./agent";
 import { droitsDe } from "../offres";
 
@@ -96,9 +96,14 @@ describe("alertes occasions (surveillance dans la journée)", () => {
     plan: { jour: "2026-11-17", verdict: "repos", message: "", calculeLe: "2026-11-17T06:00:00Z", source: "serveur", sessions: [] },
   });
   const occasions = <T extends { tag: string }>(n: T[]) => n.filter((x) => x.tag.startsWith("occasion-"));
+  // Pronostics simples (sans cote minimum par pari) : les données de démo de ce jour-là ne permettent pas de combiné à 1,80.
+  const simples = (): EtatApp => {
+    const e = etat();
+    return { ...e, reglages: { ...e.reglages, classique: { ...e.reglages.classique, coteCible: 1 } } };
+  };
 
   it("annonce une nouvelle occasion une seule fois, avec la mise et des cotes fraîches à l'ouverture", async () => {
-    const a = await tacheProfil(etat(), vide(), t, depsT, droitsDe("pro"), { scan: true });
+    const a = await tacheProfil(simples(), vide(), t, depsT, droitsDe("pro"), { scan: true });
     const alertes = occasions(a.notifications);
     expect(alertes).toHaveLength(1);
     // Par défaut, l'indice est la chance de gagner : l'agent partage ses pronostics à 70 % et plus.
@@ -109,7 +114,7 @@ describe("alertes occasions (surveillance dans la journée)", () => {
     expect(alertes[0].url).toContain("rafraichir=1");
     expect(a.meta.occasions?.cles.length).toBeGreaterThan(0);
     // Passe suivante : rien de nouveau, rien d'annoncé.
-    const b = await tacheProfil(etat(), a.meta, t + 60 * 60_000, depsT, droitsDe("pro"), { scan: true });
+    const b = await tacheProfil(simples(), a.meta, t + 60 * 60_000, depsT, droitsDe("pro"), { scan: true });
     expect(occasions(b.notifications)).toHaveLength(0);
   });
 
@@ -125,8 +130,32 @@ describe("alertes occasions (surveillance dans la journée)", () => {
   it("un plan venu d'une ancienne version de l'appli sert de point de départ, sans fausse alerte", async () => {
     const ancien = vide();
     ancien.plan = { ...ancien.plan!, verdict: "jouer", source: "client", sessions: [{ id: "2026-11-17-maintenant", heure: "2026-11-17T09:00:00Z", libelle: "maintenant", nb: 1, total: 5 }] };
-    const a = await tacheProfil(etat(), ancien, t, depsT, droitsDe("pro"), { scan: true });
+    const a = await tacheProfil(simples(), ancien, t, depsT, droitsDe("pro"), { scan: true });
     expect(occasions(a.notifications)).toHaveLength(0);
     expect(a.meta.occasions?.cles.length).toBeGreaterThan(0);
+  });
+
+  it("annonce un combiné à 1,80 construit avec des pronostics à 70 % et plus", async () => {
+    // Trois favoris NBA ce soir, payés 1,25 par Winamax, environ 75 % de chances chacun selon Pinnacle.
+    const match = (id: string, heure: string): SportEvent => ({
+      id,
+      sportKey: "basketball_nba",
+      sportTitle: "NBA",
+      commence: heure,
+      home: `${id} Dom`,
+      away: `${id} Ext`,
+      bookmakers: [
+        { key: "winamax_fr", title: "Winamax", markets: [{ key: "h2h", outcomes: [{ name: `${id} Dom`, price: 1.25 }, { name: `${id} Ext`, price: 3.6 }] }] },
+        { key: "pinnacle", title: "Pinnacle", markets: [{ key: "h2h", outcomes: [{ name: `${id} Dom`, price: 1.28 }, { name: `${id} Ext`, price: 3.9 }] }] },
+      ],
+    });
+    const soir = [match("A", "2026-11-17T19:00:00Z"), match("B", "2026-11-17T19:30:00Z"), match("C", "2026-11-17T20:00:00Z")];
+    const depsSoir = { cotes: async () => soir, scores: async () => [] };
+    const a = await tacheProfil(etat(), vide(), t, depsSoir, droitsDe("pro"), { scan: true });
+    const alertes = occasions(a.notifications);
+    expect(alertes).toHaveLength(1);
+    expect(alertes[0].titre).toMatch(/Nouveau combiné à 1,9\d/);
+    expect(alertes[0].texte).toMatch(/\d+ % de chances que tout passe/);
+    expect(alertes[0].texte).toMatch(/Mise conseillée/);
   });
 });
