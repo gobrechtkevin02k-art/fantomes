@@ -347,7 +347,7 @@ export function CarteSelection({
   );
 }
 
-export function CarteCombo({ c, mise, mode, onParier }: { c: PropositionCombo; mise: ResultatMise; mode: Mode; onParier: (p: ProjetPari) => void }) {
+export function CarteCombo({ c, mise, mode, onParier, pronostic = false }: { c: PropositionCombo; mise: ResultatMise; mode: Mode; onParier: (p: ProjetPari) => void; pronostic?: boolean }) {
   const [ouvert, setOuvert] = useState(c.jambes.length <= 4);
   const couleur = COULEUR_MODE[mode];
   return (
@@ -360,7 +360,7 @@ export function CarteCombo({ c, mise, mode, onParier }: { c: PropositionCombo; m
           </div>
           <p className="mt-0.5 text-[13px] text-doux">{c.description}</p>
         </div>
-        <Jauge valeur={c.confiance} />
+        {pronostic ? <Jauge valeur={Math.floor(c.probaJuste * 100)} libelle="chance" /> : <Jauge valeur={c.confiance} />}
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-surface-2 p-3">
@@ -398,9 +398,13 @@ export function CarteCombo({ c, mise, mode, onParier }: { c: PropositionCombo; m
               </div>
               <div className="shrink-0 text-right">
                 <div className="num font-semibold">{cote(s.odds)}</div>
-                <div className="num whitespace-nowrap text-[11px]" style={{ color: s.edge >= 0 ? "#34d399" : "#8b97a4" }}>
-                  {pctSigne(s.edge)}
-                </div>
+                {pronostic ? (
+                  <div className="num whitespace-nowrap text-[11px] text-doux">{Math.floor(s.fairProb * 100)} % de chances</div>
+                ) : (
+                  <div className="num whitespace-nowrap text-[11px]" style={{ color: s.edge >= 0 ? "#34d399" : "#8b97a4" }}>
+                    {pctSigne(s.edge)}
+                  </div>
+                )}
               </div>
             </li>
           ))}

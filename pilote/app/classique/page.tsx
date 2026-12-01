@@ -4,9 +4,10 @@ import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { useCalculs, useDonnees } from "@/lib/donnees";
 import { FRACTION_KELLY, LIBELLE_PROFIL, MISE_MAX_PCT, MISE_PRONO_PCT, planClassique } from "@/lib/engine/mise";
-import { eur, pct } from "@/lib/format";
+import { cote, eur, pct } from "@/lib/format";
 import { emojiSport, nomSport } from "@/lib/sports";
-import { CarteSelection, ModalPari, type ProjetPari } from "@/components/Paris";
+import { CarteCombo, CarteSelection, ModalPari, type ProjetPari } from "@/components/Paris";
+import { combinerPronostics, JAMBES_MAX_DEFAUT } from "@/lib/engine/pronostics";
 import { Verrou } from "@/components/Offres";
 import { debutJour } from "@/lib/engine/temps";
 import { indiceClassique, modeIndice } from "@/lib/engine/valeur";
@@ -40,8 +41,37 @@ export default function Classique() {
   const jouables = liste.filter((p) => p.mise.mise > 0 && !p.horsBudget && !p.dejaJoue);
   const total = jouables.reduce((s, p) => s + p.mise.mise, 0);
   const attendu = jouables.reduce((s, p) => s + p.gainAttendu, 0);
-  const siToutPasse = jouables.reduce((s, p) => s + p.mise.mise * (p.selection.odds - 1), 0);
-  const chanceMoyenne = jouables.length ? jouables.reduce((s, p) => s + p.selection.fairProb, 0) / jouables.length : 0;
+  // Pronostics avec cote minimum par pari : les sélections retenues sont regroupées en paris à la cote voulue.
+  const cible = r.classique.coteCible ?? 1;
+  const enCombines = pronostics && cible > 1;
+  const combines = useMemo(() => {
+    if (!enCombines) return [];
+    const legs = plan.filter((p) => p.mise.mise > 0 && !p.dejaJoue).map((p) => p.selection);
+    const miseParPari = plan.find((p) => p.mise.mise > 0)?.mise;
+    return combinerPronostics(legs, cible, r.classique.jambesMax ?? JAMBES_MAX_DEFAUT, r.conseiller.fuseau)
+      .slice(0, Number.isFinite(droits.parisParJour) ? places : undefined)
+      .map((c) => ({
+        c: {
+          ...c,
+          confiance: Math.floor(c.probaJuste * 1000) / 10, // en pronostics, l'indice enregistré est la chance de passer
+          titre: c.jambes.length > 1 ? `Combiné de ${c.jambes.length} pronostics` : "Pari simple",
+          description: `${Math.floor(c.probaJuste * 100)} % de chances que tout passe · chaque sélection a au moins ${r.classique.confianceMin} % de chances`,
+        },
+        mise: miseParPari ?? { mise: 0, pctBankroll: 0, explication: "Aucune mise possible pour l'instant.", bloque: false },
+      }));
+  }, [enCombines, plan, cible, r.classique.jambesMax, r.classique.confianceMin, r.conseiller.fuseau, droits.parisParJour, places]);
+  const siToutPasse = enCombines
+    ? combines.reduce((s, x) => s + x.mise.mise * (x.c.cote - 1), 0)
+    : jouables.reduce((s, p) => s + p.mise.mise * (p.selection.odds - 1), 0);
+  const chanceMoyenne = enCombines
+    ? combines.length
+      ? combines.reduce((s, x) => s + x.c.probaJuste, 0) / combines.length
+      : 0
+    : jouables.length
+      ? jouables.reduce((s, p) => s + p.selection.fairProb, 0) / jouables.length
+      : 0;
+  const totalAffiche = enCombines ? combines.reduce((s, x) => s + x.mise.mise, 0) : total;
+  const nbAffiche = enCombines ? combines.length : jouables.length;
 
   return (
     <div className="space-y-4">
@@ -53,7 +83,9 @@ export default function Classique() {
           <h1 className="text-xl font-bold tracking-tight">Classique</h1>
           <p className="text-[14px] text-doux">
             {pronostics
-              ? `Les pronostics les plus sûrs : tous les paris à ${r.classique.confianceMin} % de chances de gagner ou plus, avec une mise fixe et des garde-fous.`
+              ? enCombines
+                ? `Des paris à ${cote(cible)} minimum, simples ou combinés, construits uniquement avec des pronostics à ${r.classique.confianceMin} % de chances ou plus. Mise fixe et garde-fous.`
+                : `Les pronostics les plus sûrs : tous les paris à ${r.classique.confianceMin} % de chances de gagner ou plus, avec une mise fixe et des garde-fous.`
               : "Faire grossir la bankroll sans prise de risque : uniquement des paris à valeur positive, mises calculées au centime."}
           </p>
         </div>
@@ -67,14 +99,14 @@ export default function Classique() {
           </div>
           <div>
             <div className="text-[12px] text-doux">À miser</div>
-            <div className="num text-[17px] font-bold">{eur(total)}</div>
+            <div className="num text-[17px] font-bold">{eur(totalAffiche)}</div>
             <div className="num text-[11px] text-doux">reste {eur(prot.expositionRestante)} autorisés</div>
           </div>
           {pronostics ? (
             <div>
               <div className="text-[12px] text-doux">Si tout passe</div>
               <div className="num text-[17px] font-bold text-positif">+{eur(siToutPasse)}</div>
-              <div className="num text-[11px] text-doux">{jouables.length ? `chance moy. ${Math.floor(chanceMoyenne * 100)} %` : "—"}</div>
+              <div className="num text-[11px] text-doux">{nbAffiche ? `chance moy. ${Math.floor(chanceMoyenne * 100)} %` : "—"}</div>
             </div>
           ) : (
             <div>
@@ -130,7 +162,7 @@ export default function Classique() {
         )}
       </Carte>
 
-      {sports.length > 1 && (
+      {sports.length > 1 && !enCombines && (
         <div className="-mx-4 overflow-x-auto px-4 pb-1">
           <div className="flex w-max gap-2">
             <Puces
@@ -150,6 +182,20 @@ export default function Classique() {
             <div key={i} className="h-56 animate-pulse rounded-2xl border border-ligne bg-surface" />
           ))}
         </div>
+      ) : enCombines ? (
+        combines.length === 0 ? (
+          <Vide titre={`Aucun pari à ${cote(cible)} pour l'instant`} icone={<IcBouclier />}>
+            {prot.bloque
+              ? prot.raisons.join(" ")
+              : `Il n'y a pas encore assez de pronostics à ${r.classique.confianceMin} % ou plus le même jour pour atteindre une cote de ${cote(cible)}. Reviens plus tard : de nouveaux matchs arrivent chaque jour.`}
+          </Vide>
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-2">
+            {combines.map(({ c, mise }) => (
+              <CarteCombo key={c.jambes.map((j) => j.id).join("+")} c={c} mise={mise} mode="classique" onParier={setProjet} pronostic />
+            ))}
+          </div>
+        )
       ) : liste.length === 0 ? (
         <Vide titre="Aucun pari Classique pour l'instant" icone={<IcBouclier />}>
           {prot.bloque

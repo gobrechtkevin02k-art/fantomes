@@ -339,11 +339,22 @@ export function ModalTicket() {
                   {p.jambes.map((j) => (
                     <div key={j.selectionId} className="text-[14px]">
                       <span className="font-semibold">{j.label}</span> <span className="num text-doux">@ {cote(j.odds)}</span>
-                      <div className="truncate text-[12px] text-doux">
-                        {j.home} – {j.away} · {dateMatch(j.commence)}
+                      <div className="flex items-center gap-2 text-[12px] text-doux">
+                        <span className="truncate">
+                          {j.home} – {j.away} · {dateMatch(j.commence)}
+                        </span>
+                        {/* Combiné : chaque sélection s'ajoute au même ticket Winamax, match par match. */}
+                        {p.jambes.length > 1 && (
+                          <a href={lienWinamax(j.lien)} target="_blank" rel="noopener noreferrer" className="shrink-0 font-semibold text-classique underline underline-offset-2">
+                            Ouvrir le match
+                          </a>
+                        )}
                       </div>
                     </div>
                   ))}
+                  {p.jambes.length > 1 && (
+                    <p className="mt-1 text-[12px] text-doux">Ajoute les {p.jambes.length} sélections au même ticket Winamax, puis colle la mise une seule fois.</p>
+                  )}
                   <div className="num mt-1 text-[15px] font-bold" style={{ color: COULEUR_MODE[p.mode] }}>
                     Mise {eur(p.mise)} {p.jambes.length > 1 && <span className="text-[12px] font-normal text-doux">(combiné à {cote(p.cote)})</span>}
                   </div>

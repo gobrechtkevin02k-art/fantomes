@@ -8,7 +8,7 @@ Assistant de paris sportifs pour Winamax : il compare chaque cote Winamax au jus
 
 | Gamme | Pour quoi faire | Comment la mise est fixée |
 | --- | --- | --- |
-| **Classique** | Par défaut, **les pronostics** : tous les paris qui ont au moins 70 % de chances de gagner selon le consensus des bookmakers (cote Winamax ≥ 1,15). En option (Réglages), **la valeur** : seulement les cotes au-dessus du juste prix | Pronostics : mise fixe de 1 / 2 / 3 % de la poche selon le profil. Valeur : critère de Kelly fractionné (×0,15 / 0,25 / 0,35), avantage réduit selon l'indice. Toujours plafonné à 2 / 3 / 5 % de la bankroll par pari |
+| **Classique** | Par défaut, **les pronostics** : des sélections qui ont au moins 70 % de chances de gagner selon le consensus des bookmakers (cote Winamax ≥ 1,15), regroupées jour par jour en **paris d'au moins 1,80** (simples ou combinés de 3 sélections au plus, la combinaison qui a le plus de chances de passer). Une cote de 1,80 correspond à environ 50 % de chances que le pari passe. En option (Réglages), **la valeur** : seulement les cotes au-dessus du juste prix | Pronostics : mise fixe de 1 / 2 / 3 % de la poche selon le profil. Valeur : critère de Kelly fractionné (×0,15 / 0,25 / 0,35), avantage réduit selon l'indice. Toujours plafonné à 2 / 3 / 5 % de la bankroll par pari |
 | **Objectif cote** | Tu donnes une cote minimum et un horizon (24 h à 3 semaines), Pilote trouve le combiné qui a le plus de chances de passer | De 1 % de la poche (indice ≤ 40) à 5 % (indice ≥ 90), jamais plus de 2 % de la bankroll |
 | **Jackpot** | Toutes petites mises sur de très grosses cotes (50 à 1000) | 2 % de la poche modulés par l'indice, jamais plus de 0,5 % de la bankroll |
 

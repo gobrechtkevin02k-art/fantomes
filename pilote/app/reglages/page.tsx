@@ -12,7 +12,7 @@ import type { EtatApp, ReglagesConseiller } from "@/lib/types";
 import { useCalculs, useDonnees } from "@/lib/donnees";
 import { FRACTION_KELLY, LIBELLE_PROFIL, MISE_MAX_PCT } from "@/lib/engine/mise";
 import { MODES } from "@/lib/engine/bankroll";
-import { dateLongue, depuis, eur, pct, uid } from "@/lib/format";
+import { cote, dateLongue, depuis, eur, pct, uid } from "@/lib/format";
 import { CATALOGUE, emojiSport } from "@/lib/sports";
 import { Bouton, COULEUR_MODE, Carte, Champ, Interrupteur, NOM_MODE, Puces, Titre, cx } from "@/components/ui";
 import { modeIndice } from "@/lib/engine/valeur";
@@ -455,14 +455,25 @@ export default function Reglages() {
           />
           <p className="mt-2 text-[12px] text-doux">
             {modeIndice(r) === "probabilite"
-              ? `Pronostics : tous les paris qui ont au moins ${r.classique.confianceMin} % de chances de gagner selon le marché, avec une mise fixe. On gagne souvent, mais Winamax paie ces favoris un peu sous leur juste prix.`
+              ? `Pronostics : seulement des sélections qui ont au moins ${r.classique.confianceMin} % de chances de gagner selon le marché${(r.classique.coteCible ?? 1) > 1 ? `, regroupées en paris d'au moins ${cote(r.classique.coteCible ?? 1)} (simples ou combinés). Une cote de ${cote(r.classique.coteCible ?? 1)} correspond à environ ${Math.round(100 / (r.classique.coteCible ?? 1))} % de chances que le pari passe` : ""}. Mise fixe ; Winamax paie ces favoris un peu sous leur juste prix.`
               : "Paris à valeur : seulement quand Winamax paie plus que le juste prix. Plus rares, mais gagnants sur la durée si l'estimation est juste."}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <ChampNombre label="Cote minimum" valeur={r.classique.coteMin} min={1.01} max={r.classique.coteMax} onCommit={(v) => majReglages({ classique: { ...r.classique, coteMin: v } })} />
           {modeIndice(r) === "probabilite" ? (
-            <ChampNombre label="Chance de gagner minimum" valeur={r.classique.confianceMin} min={50} max={99} suffixe="%" onCommit={(v) => majReglages({ classique: { ...r.classique, confianceMin: v } })} />
+            <>
+              <ChampNombre label="Chance de gagner minimum" valeur={r.classique.confianceMin} min={50} max={99} suffixe="%" onCommit={(v) => majReglages({ classique: { ...r.classique, confianceMin: v } })} />
+              <ChampNombre
+                label="Cote minimum par pari"
+                valeur={r.classique.coteCible ?? 1}
+                min={1}
+                max={20}
+                onCommit={(v) => majReglages({ classique: { ...r.classique, coteCible: v } })}
+                aide="Simple ou combiné. 1 = pas de combiné."
+              />
+              <ChampNombre label="Sélections max par combiné" valeur={r.classique.jambesMax ?? 3} min={1} max={6} onCommit={(v) => majReglages({ classique: { ...r.classique, jambesMax: Math.round(v) } })} />
+            </>
           ) : (
             <>
               <ChampNombre label="Cote maximum" valeur={r.classique.coteMax} min={r.classique.coteMin} max={50} onCommit={(v) => majReglages({ classique: { ...r.classique, coteMax: v } })} />

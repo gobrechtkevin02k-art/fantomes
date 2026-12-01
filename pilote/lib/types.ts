@@ -221,7 +221,14 @@ export interface Reglages {
   arrondi: number;
   sports: string[];
   marches: MarketKey[];
-  classique: { coteMin: number; coteMax: number; confianceMin: number; edgeMin: number };
+  classique: {
+    coteMin: number; // cote minimum de chaque sélection
+    coteMax: number;
+    confianceMin: number;
+    edgeMin: number;
+    coteCible?: number; // mode pronostics : cote minimum de chaque pari (simple ou combiné) ; 1 = pas de combiné
+    jambesMax?: number; // mode pronostics : sélections maximum par combiné
+  };
   objectifCote: { cible: number; horizonJours: number; jambesMax: number; coteJambeMax: number; confianceMin: number };
   jackpot: { coteMin: number; cibleCombo: number; misePct: number };
   pause: string | null; // date de fin d'une pause volontaire
