@@ -1,7 +1,7 @@
 // Réglages par défaut (module sans React : utilisable côté serveur, dans les tests et le backtest).
 
 import type { Reglages } from "./types";
-import { SPORTS_PAR_DEFAUT } from "./sports";
+import { ANCIENS_SPORTS_PAR_DEFAUT, SPORTS_PAR_DEFAUT } from "./sports";
 
 export function reglagesParDefaut(): Reglages {
   const dans6mois = new Date();
@@ -19,10 +19,12 @@ export function reglagesParDefaut(): Reglages {
     arrondi: 0.1,
     sports: SPORTS_PAR_DEFAUT,
     marches: ["h2h"], // Winamax ne fournit que le 1N2 dans les données de The Odds API
-    classique: { coteMin: 1.3, coteMax: 3.2, confianceMin: 60, edgeMin: 0.01 },
+    classique: { coteMin: 1.15, coteMax: 3.2, confianceMin: 70, edgeMin: 0.01 },
     objectifCote: { cible: 10, horizonJours: 7, jambesMax: 8, coteJambeMax: 3.5, confianceMin: 45 },
     jackpot: { coteMin: 20, cibleCombo: 100, misePct: 2 },
     pause: null,
+    indice: "probabilite",
+    versionReglages: 2,
     conseiller: {
       conviction: true,
       boostMax: 1.5,
@@ -43,4 +45,28 @@ function fuseauNavigateur(): string {
   } catch {
     return "Europe/Paris";
   }
+}
+
+const memesElements = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+/**
+ * Met à jour les réglages enregistrés avec une ancienne version. Les choix faits à la main ne sont pas touchés.
+ * - Plus de championnats suivis, et le 1N2 seul (Winamax ne fournit pas les autres marchés).
+ * - Version 2 : l'indice du mode Classique devient la chance de gagner (pronostics à 70 % et plus,
+ *   cote minimum 1,15), à la place de la probabilité que la cote soit au-dessus du juste prix.
+ */
+export function migrerReglages(r: Reglages): Reglages {
+  let out = r;
+  if (memesElements(r.sports, ANCIENS_SPORTS_PAR_DEFAUT)) out = { ...out, sports: [...SPORTS_PAR_DEFAUT] };
+  if (memesElements(r.marches, ["h2h", "totals"])) out = { ...out, marches: ["h2h"] };
+  if ((out.versionReglages ?? 1) < 2) {
+    const c = out.classique;
+    out = {
+      ...out,
+      indice: out.indice ?? "probabilite",
+      classique: { ...c, confianceMin: c.confianceMin === 60 ? 70 : c.confianceMin, coteMin: c.coteMin === 1.3 ? 1.15 : c.coteMin },
+      versionReglages: 2,
+    };
+  }
+  return out;
 }

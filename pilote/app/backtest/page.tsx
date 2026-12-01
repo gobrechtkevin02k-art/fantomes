@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Profil } from "@/lib/types";
+import type { Profil, ModeIndice } from "@/lib/types";
 import type { ParametresBacktest, RapportBacktest } from "@/lib/backtest/types";
 import { PARAMETRES_DEFAUT } from "@/lib/backtest/types";
 import { calculerBankroll, statistiques } from "@/lib/engine/bankroll";
@@ -285,11 +285,26 @@ function Lancer({ infos, onRapport }: { infos: Infos; onRapport: (r: RapportBack
               { v: "offensif", l: "Offensif" },
             ]}
           />
+          <Puces
+            label="Méthode testée"
+            valeur={p.indice ?? "valeur"}
+            onChange={(v: ModeIndice) => setP({ ...p, indice: v })}
+            options={[
+              { v: "probabilite", l: "Pronostics (chance de gagner)" },
+              { v: "valeur", l: "Valeur" },
+            ]}
+          />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Champ label="Cote min" inputMode="decimal" value={String(p.coteMin)} onChange={(e) => setP({ ...p, coteMin: Number(e.target.value.replace(",", ".")) || p.coteMin })} />
-            <Champ label="Cote max" inputMode="decimal" value={String(p.coteMax)} onChange={(e) => setP({ ...p, coteMax: Number(e.target.value.replace(",", ".")) || p.coteMax })} />
-            <Champ label="Indice min" inputMode="numeric" value={String(p.confianceMin)} onChange={(e) => setP({ ...p, confianceMin: Number(e.target.value) || p.confianceMin })} />
-            <Champ label="Avantage min" inputMode="decimal" suffixe="%" value={String(Math.round(p.edgeMin * 1000) / 10)} onChange={(e) => setP({ ...p, edgeMin: (Number(e.target.value.replace(",", ".")) || 0) / 100 })} />
+            {(p.indice ?? "valeur") === "probabilite" ? (
+              <Champ label="Chance min" inputMode="numeric" suffixe="%" value={String(p.confianceMin)} onChange={(e) => setP({ ...p, confianceMin: Number(e.target.value) || p.confianceMin })} />
+            ) : (
+              <>
+                <Champ label="Cote max" inputMode="decimal" value={String(p.coteMax)} onChange={(e) => setP({ ...p, coteMax: Number(e.target.value.replace(",", ".")) || p.coteMax })} />
+                <Champ label="Indice min" inputMode="numeric" value={String(p.confianceMin)} onChange={(e) => setP({ ...p, confianceMin: Number(e.target.value) || p.confianceMin })} />
+                <Champ label="Avantage min" inputMode="decimal" suffixe="%" value={String(Math.round(p.edgeMin * 1000) / 10)} onChange={(e) => setP({ ...p, edgeMin: (Number(e.target.value.replace(",", ".")) || 0) / 100 })} />
+              </>
+            )}
           </div>
           <div className="flex items-center justify-between gap-3">
             <span className="text-[13px]">Le conseiller peut relever les mises</span>

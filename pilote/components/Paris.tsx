@@ -5,6 +5,7 @@
 import { useState } from "react";
 import type { Jambe, Mode, Pari, Selection } from "@/lib/types";
 import type { ResultatMise } from "@/lib/engine/mise";
+import { indiceClassique, modeIndice } from "@/lib/engine/valeur";
 import type { PropositionCombo } from "@/lib/engine/combos";
 import { useStore } from "@/lib/store";
 import { useDonnees } from "@/lib/donnees";
@@ -233,11 +234,14 @@ export function CarteSelection({
   const simple = etat.reglages.conseiller.modeSimple;
   const couleur = COULEUR_MODE[mode];
   const positif = s.edge > 0;
+  // En mode Classique « pronostics », l'indice affiché est la chance de gagner.
+  const pronostic = mode === "classique" && modeIndice(etat.reglages) === "probabilite";
+  const indice = mode === "classique" ? indiceClassique(s, etat.reglages) : s.confidence;
   return (
     <Carte className="apparait">
       <div className="flex items-start justify-between gap-3">
         <EnteteMatch s={s} />
-        <Jauge valeur={s.confidence} />
+        {pronostic ? <Jauge valeur={Math.floor(indice)} libelle="chance" /> : <Jauge valeur={indice} />}
       </div>
 
       <div className="mt-3 flex items-center gap-2">
@@ -250,7 +254,11 @@ export function CarteSelection({
       {simple ? (
         <div className="num mt-2 text-[13px] text-doux">
           Cote Winamax <span className="text-[15px] font-bold text-texte">{cote(s.odds)}</span>
-          {positif && <span className="text-positif"> · mieux payée que le marché</span>}
+          {pronostic ? (
+            <span className="text-texte"> · {Math.floor(indice)} % de chances de gagner</span>
+          ) : (
+            positif && <span className="text-positif"> · mieux payée que le marché</span>
+          )}
         </div>
       ) : (
       <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-surface-2 p-3">
@@ -282,8 +290,8 @@ export function CarteSelection({
           </div>
         </div>
         <div className="text-right text-[12px] text-doux">
-          Confiance
-          <div className="font-semibold text-texte">{libelleConfiance(s.confidence)}</div>
+          {pronostic ? "Chance de gagner" : "Confiance"}
+          <div className="font-semibold text-texte">{pronostic ? `${Math.floor(indice)} %` : libelleConfiance(s.confidence)}</div>
         </div>
       </div>
 
@@ -292,11 +300,19 @@ export function CarteSelection({
       </button>
       {details && (
         <div className="apparait mt-3 space-y-3 border-t border-ligne pt-3">
-          <p className="text-[13px] text-doux">
-            Probabilité estimée <span className="num font-semibold text-texte">{pct(s.fairProb)}</span> contre{" "}
-            <span className="num font-semibold text-texte">{pct(s.impliedProb)}</span> pour Winamax. L&apos;indice {Math.round(s.confidence)} signifie que, selon le modèle, il y a {Math.round(s.confidence)} % de chances que
-            cette cote soit réellement au-dessus du juste prix.
-          </p>
+          {pronostic ? (
+            <p className="text-[13px] text-doux">
+              Selon le consensus des bookmakers (marges retirées), ce pari a <span className="num font-semibold text-texte">{pct(s.fairProb)}</span> de chances de gagner. La cote Winamax
+              correspond à <span className="num font-semibold text-texte">{pct(s.impliedProb)}</span> : elle paie{" "}
+              {s.edge < 0 ? <>un peu moins que le juste prix ({pctSigne(s.edge)})</> : <>plus que le juste prix ({pctSigne(s.edge)})</>}.
+            </p>
+          ) : (
+            <p className="text-[13px] text-doux">
+              Probabilité estimée <span className="num font-semibold text-texte">{pct(s.fairProb)}</span> contre{" "}
+              <span className="num font-semibold text-texte">{pct(s.impliedProb)}</span> pour Winamax. L&apos;indice {Math.round(s.confidence)} signifie que, selon le modèle, il y a {Math.round(s.confidence)} % de chances que
+              cette cote soit réellement au-dessus du juste prix.
+            </p>
+          )}
           {mise.mise > 0 && <p className="num rounded-lg bg-surface-2 p-2.5 text-[12px] text-doux">{mise.explication}</p>}
           <Facteurs s={s} />
         </div>
@@ -315,7 +331,7 @@ export function CarteSelection({
           variante={mise.mise > 0 ? "plein" : "contour"}
           disabled={mise.bloque}
           onClick={() =>
-            onParier({ mode, titre: mode === "jackpot" ? "Jackpot" : "Classique", jambes: [s], cote: s.odds, mise: mise.mise > 0 ? mise.mise : 1, confiance: s.confidence, edge: s.edge, proba: s.fairProb })
+            onParier({ mode, titre: mode === "jackpot" ? "Jackpot" : "Classique", jambes: [s], cote: s.odds, mise: mise.mise > 0 ? mise.mise : 1, confiance: indice, edge: s.edge, proba: s.fairProb })
           }
         >
           {mise.mise > 0 ? (

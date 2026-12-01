@@ -201,6 +201,13 @@ export interface ReglagesConseiller {
   fuseau: string; // fuseau horaire IANA
 }
 
+/**
+ * Ce que mesure l'indice du mode Classique :
+ * - "probabilite" : la chance que le pari gagne, selon le consensus du marché (pronostics) ;
+ * - "valeur" : la probabilité que la cote Winamax soit au-dessus du juste prix (paris à valeur).
+ */
+export type ModeIndice = "probabilite" | "valeur";
+
 export interface Reglages {
   bankrollInitiale: number;
   dateDebut: string;
@@ -219,6 +226,8 @@ export interface Reglages {
   jackpot: { coteMin: number; cibleCombo: number; misePct: number };
   pause: string | null; // date de fin d'une pause volontaire
   conseiller: ReglagesConseiller;
+  indice?: ModeIndice; // absent = "probabilite"
+  versionReglages?: number; // migrations déjà appliquées
 }
 
 export interface EtatApp {

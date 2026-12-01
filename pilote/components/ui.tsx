@@ -119,13 +119,13 @@ export function libelleConfiance(v: number): string {
   return "Défavorable";
 }
 
-export function Jauge({ valeur, taille = 58, epaisseur = 5 }: { valeur: number; taille?: number; epaisseur?: number }) {
+export function Jauge({ valeur, taille = 58, epaisseur = 5, libelle = "indice" }: { valeur: number; taille?: number; epaisseur?: number; libelle?: "indice" | "chance" }) {
   const r = (taille - epaisseur) / 2 - 1;
   const c = 2 * Math.PI * r;
   const v = Math.max(0, Math.min(100, valeur));
   const col = couleurConfiance(v);
   return (
-    <div className="relative shrink-0" style={{ width: taille, height: taille }} role="img" aria-label={`Indice de confiance ${Math.round(v)} sur 100`}>
+    <div className="relative shrink-0" style={{ width: taille, height: taille }} role="img" aria-label={libelle === "chance" ? `Chance de gagner ${Math.round(v)} %` : `Indice de confiance ${Math.round(v)} sur 100`}>
       <svg width={taille} height={taille} className="-rotate-90">
         <circle cx={taille / 2} cy={taille / 2} r={r} fill="none" stroke="#222c38" strokeWidth={epaisseur} />
         <circle
@@ -144,7 +144,7 @@ export function Jauge({ valeur, taille = 58, epaisseur = 5 }: { valeur: number; 
         <span className="num font-bold" style={{ color: col, fontSize: taille * 0.3 }}>
           {Math.round(v)}
         </span>
-        {taille >= 54 && <span className="mt-0.5 text-[9px] font-medium uppercase tracking-wider text-faible">indice</span>}
+        {taille >= 54 && <span className="mt-0.5 text-[9px] font-medium uppercase tracking-wider text-faible">{libelle}</span>}
       </div>
     </div>
   );

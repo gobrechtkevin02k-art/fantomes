@@ -8,9 +8,11 @@ Assistant de paris sportifs pour Winamax : il compare chaque cote Winamax au jus
 
 | Gamme | Pour quoi faire | Comment la mise est fixée |
 | --- | --- | --- |
-| **Classique** | Faire grossir la bankroll sans prise de risque | Critère de Kelly fractionné (×0,15 / 0,25 / 0,35 selon le profil), avantage réduit selon l'indice de confiance, plafonné à 2 / 3 / 5 % de la bankroll par pari |
+| **Classique** | Par défaut, **les pronostics** : tous les paris qui ont au moins 70 % de chances de gagner selon le consensus des bookmakers (cote Winamax ≥ 1,15). En option (Réglages), **la valeur** : seulement les cotes au-dessus du juste prix | Pronostics : mise fixe de 1 / 2 / 3 % de la poche selon le profil. Valeur : critère de Kelly fractionné (×0,15 / 0,25 / 0,35), avantage réduit selon l'indice. Toujours plafonné à 2 / 3 / 5 % de la bankroll par pari |
 | **Objectif cote** | Tu donnes une cote minimum et un horizon (24 h à 3 semaines), Pilote trouve le combiné qui a le plus de chances de passer | De 1 % de la poche (indice ≤ 40) à 5 % (indice ≥ 90), jamais plus de 2 % de la bankroll |
 | **Jackpot** | Toutes petites mises sur de très grosses cotes (50 à 1000) | 2 % de la poche modulés par l'indice, jamais plus de 0,5 % de la bankroll |
+
+**Ce que mesure l'indice du Classique.** En mode pronostics (par défaut), l'indice est la chance de gagner : marges des bookmakers de référence retirées, moyenne pondérée (Pinnacle et Betfair pèsent plus). En mode valeur, c'est la probabilité que la cote Winamax soit au-dessus de ce juste prix. Winamax paie en général les favoris un peu sous leur juste prix (environ −5 % sur les relevés du 29 novembre 2026) : les pronostics gagnent souvent, mais chaque gain est petit et l'espérance est légèrement négative. Le mode valeur est le seul gagnant sur la durée, mais les occasions sont rares.
 
 Chaque gamme mise uniquement dans **sa poche** (par défaut 80 / 15 / 5 %) : le fun ne peut pas manger la bankroll sérieuse.
 

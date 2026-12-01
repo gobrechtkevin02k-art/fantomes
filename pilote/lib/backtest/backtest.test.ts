@@ -48,12 +48,18 @@ describe("moteur du backtest", () => {
   });
 
   it("mesure la cote de clôture et la réussite par indice", () => {
-    const r = executerBacktest(historique, PARAMETRES_DEFAUT, "demo");
+    const r = executerBacktest(historique, { ...PARAMETRES_DEFAUT, indice: "valeur", coteMin: 1.3, confianceMin: 60 }, "demo");
     const clv = clvGlobal(r.paris, r.clotures);
     expect(clv.n).toBe(r.paris.length);
     // En démo, Winamax est plus bruitée que le marché : les paris repérés battent la clôture en moyenne.
     expect(clv.moyenne).toBeGreaterThan(0);
     expect(parIndice(r.paris).length).toBeGreaterThan(0);
+  });
+
+  it("en mode pronostics, ne joue que des paris à 70 % de chances ou plus", () => {
+    const r = executerBacktest(historique, PARAMETRES_DEFAUT, "demo");
+    expect(r.paris.length).toBeGreaterThan(0);
+    expect(r.paris.every((x) => x.probaEstimee >= 0.7 && x.confiance >= 70)).toBe(true);
   });
 
   it("est déterministe et ignore les matchs sans score", () => {

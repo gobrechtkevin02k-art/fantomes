@@ -14,7 +14,8 @@ import { FRACTION_KELLY, LIBELLE_PROFIL, MISE_MAX_PCT } from "@/lib/engine/mise"
 import { MODES } from "@/lib/engine/bankroll";
 import { dateLongue, depuis, eur, pct, uid } from "@/lib/format";
 import { CATALOGUE, emojiSport } from "@/lib/sports";
-import { Bouton, COULEUR_MODE, Carte, Champ, Interrupteur, NOM_MODE, Titre, cx } from "@/components/ui";
+import { Bouton, COULEUR_MODE, Carte, Champ, Interrupteur, NOM_MODE, Puces, Titre, cx } from "@/components/ui";
+import { modeIndice } from "@/lib/engine/valeur";
 import { IcAlerte, IcExterne } from "@/components/Icones";
 
 function ChampNombre({
@@ -440,18 +441,42 @@ export default function Reglages() {
 
       <Carte>
         <Titre sous="Les critères qu'un pari doit remplir pour être proposé en mode Classique.">Filtres du mode Classique</Titre>
+        <div className="mb-4">
+          <div className="mb-2 text-[13px] text-doux">Ce que mesure l&apos;indice</div>
+          <Puces
+            label="Ce que mesure l'indice"
+            valeur={modeIndice(r)}
+            onChange={(v) => majReglages({ indice: v })}
+            couleur="#34d399"
+            options={[
+              { v: "probabilite", l: "Chance de gagner" },
+              { v: "valeur", l: "Valeur (cote au-dessus du juste prix)" },
+            ]}
+          />
+          <p className="mt-2 text-[12px] text-doux">
+            {modeIndice(r) === "probabilite"
+              ? `Pronostics : tous les paris qui ont au moins ${r.classique.confianceMin} % de chances de gagner selon le marché, avec une mise fixe. On gagne souvent, mais Winamax paie ces favoris un peu sous leur juste prix.`
+              : "Paris à valeur : seulement quand Winamax paie plus que le juste prix. Plus rares, mais gagnants sur la durée si l'estimation est juste."}
+          </p>
+        </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <ChampNombre label="Cote minimum" valeur={r.classique.coteMin} min={1.01} max={r.classique.coteMax} onCommit={(v) => majReglages({ classique: { ...r.classique, coteMin: v } })} />
-          <ChampNombre label="Cote maximum" valeur={r.classique.coteMax} min={r.classique.coteMin} max={50} onCommit={(v) => majReglages({ classique: { ...r.classique, coteMax: v } })} />
-          <ChampNombre label="Indice minimum" valeur={r.classique.confianceMin} min={50} max={99} onCommit={(v) => majReglages({ classique: { ...r.classique, confianceMin: v } })} />
-          <ChampNombre
-            label="Avantage minimum"
-            valeur={Math.round(r.classique.edgeMin * 1000) / 10}
-            min={0}
-            max={20}
-            suffixe="%"
-            onCommit={(v) => majReglages({ classique: { ...r.classique, edgeMin: v / 100 } })}
-          />
+          {modeIndice(r) === "probabilite" ? (
+            <ChampNombre label="Chance de gagner minimum" valeur={r.classique.confianceMin} min={50} max={99} suffixe="%" onCommit={(v) => majReglages({ classique: { ...r.classique, confianceMin: v } })} />
+          ) : (
+            <>
+              <ChampNombre label="Cote maximum" valeur={r.classique.coteMax} min={r.classique.coteMin} max={50} onCommit={(v) => majReglages({ classique: { ...r.classique, coteMax: v } })} />
+              <ChampNombre label="Indice minimum" valeur={r.classique.confianceMin} min={50} max={99} onCommit={(v) => majReglages({ classique: { ...r.classique, confianceMin: v } })} />
+              <ChampNombre
+                label="Avantage minimum"
+                valeur={Math.round(r.classique.edgeMin * 1000) / 10}
+                min={0}
+                max={20}
+                suffixe="%"
+                onCommit={(v) => majReglages({ classique: { ...r.classique, edgeMin: v / 100 } })}
+              />
+            </>
+          )}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <ChampNombre label="Mise minimum acceptée" valeur={r.miseMin} min={0.01} suffixe="€" onCommit={(v) => majReglages({ miseMin: v })} aide="Vérifie le minimum appliqué par Winamax." />

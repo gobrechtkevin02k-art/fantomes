@@ -101,7 +101,10 @@ describe("alertes occasions (surveillance dans la journée)", () => {
     const a = await tacheProfil(etat(), vide(), t, depsT, droitsDe("pro"), { scan: true });
     const alertes = occasions(a.notifications);
     expect(alertes).toHaveLength(1);
-    expect(alertes[0].titre).toContain("Nouvelle occasion");
+    // Par défaut, l'indice est la chance de gagner : l'agent partage ses pronostics à 70 % et plus.
+    expect(alertes[0].titre).toContain("Nouveau pronostic");
+    expect(alertes[0].texte).toMatch(/\d+ % de chances de gagner/);
+    expect(Number(alertes[0].texte.match(/(\d+) % de chances/)?.[1])).toBeGreaterThanOrEqual(70);
     expect(alertes[0].texte).toMatch(/Mise conseillée/);
     expect(alertes[0].url).toContain("rafraichir=1");
     expect(a.meta.occasions?.cles.length).toBeGreaterThan(0);

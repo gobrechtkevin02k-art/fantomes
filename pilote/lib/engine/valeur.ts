@@ -1,7 +1,7 @@
 // Détection de valeur : on estime la probabilité « juste » de chaque issue à partir du consensus
 // des autres bookmakers (marge retirée), puis on la compare à la cote proposée par Winamax.
 
-import type { Bookmaker, BookMarket, FacteursConfiance, MarketKey, Selection, SportEvent } from "../types";
+import type { Bookmaker, BookMarket, FacteursConfiance, MarketKey, ModeIndice, Selection, SportEvent } from "../types";
 import { clamp, devigPuissance, logit, moyennePonderee, phi } from "./proba";
 import { lienMatchWinamax } from "../winamax";
 
@@ -221,4 +221,19 @@ export function retrecissement(confiance: number): number {
 export function probaAjustee(s: Pick<Selection, "fairProb" | "impliedProb" | "edge" | "confidence">): number {
   if (s.edge <= 0) return s.fairProb;
   return s.impliedProb + (s.fairProb - s.impliedProb) * retrecissement(s.confidence);
+}
+
+// ---------------------------------------------------------------------------
+// Indice du mode Classique
+
+export const modeIndice = (r: { indice?: ModeIndice }): ModeIndice => r.indice ?? "probabilite";
+
+/**
+ * Indice affiché et filtré en mode Classique.
+ * En mode « probabilite » : la chance de gagner selon le consensus des bookmakers (marges retirées), de 0 à 100.
+ * En mode « valeur » : l'indice de confiance que la cote Winamax soit au-dessus du juste prix.
+ */
+export function indiceClassique(s: Pick<Selection, "fairProb" | "confidence">, r: { indice?: ModeIndice }): number {
+  // Arrondi vers le bas : « 70 % » veut toujours dire au moins 70 %.
+  return modeIndice(r) === "probabilite" ? Math.floor(s.fairProb * 1000 + 1e-9) / 10 : s.confidence;
 }
