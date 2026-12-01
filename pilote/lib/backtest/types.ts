@@ -1,6 +1,6 @@
 // Backtest : rejouer le vrai moteur de Pilote sur des matchs passés.
 
-import type { Bookmaker, Cloture, Pari, Profil } from "../types";
+import type { Bookmaker, Cloture, Pari, Profil, ModeIndice } from "../types";
 
 export interface Instantane {
   t: string; // heure à laquelle les cotes ont été relevées
@@ -27,16 +27,18 @@ export interface ParametresBacktest {
   coteMax: number;
   confianceMin: number;
   edgeMin: number;
+  indice?: ModeIndice; // absent (anciens rapports) = "valeur"
 }
 
 export const PARAMETRES_DEFAUT: ParametresBacktest = {
   bankroll: 1000,
   profil: "equilibre",
   conviction: true,
-  coteMin: 1.3,
+  coteMin: 1.15,
   coteMax: 3.2,
-  confianceMin: 60,
+  confianceMin: 70,
   edgeMin: 0.01,
+  indice: "probabilite",
 };
 
 export interface RapportBacktest {

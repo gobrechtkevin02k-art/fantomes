@@ -7,6 +7,7 @@
 import type { AnalyseIA, Pari, Selection, VerdictIA } from "../types";
 import { arrondir, MISE_MAX_PCT, planClassique, type ContexteMise, type ResultatMise } from "./mise";
 import { clamp } from "./proba";
+import { indiceClassique, modeIndice } from "./valeur";
 import { aHeure, cleJour, debutJour, hhmm, jourRelatif, parties } from "./temps";
 import { cote, eur, eurSigne, pct, pctSigne } from "../format";
 
@@ -49,6 +50,7 @@ export function avisSelection(
   const r = ctx.reglages;
   const c = r.conseiller;
   const tz = c.fuseau;
+  const pronostics = modeIndice(r) === "probabilite";
   const debut = Date.parse(s.commence);
   const h = (debut - maintenant) / HEURE;
   const phrases: string[] = [];
@@ -60,10 +62,14 @@ export function avisSelection(
     const depuis = hhmm(Date.parse(opts.mouvement.tPremiere), tz);
     if (d >= 0.02) {
       tendance = "hausse";
-      phrases.push(`La cote grimpe (${cote(opts.mouvement.premiere)} → ${cote(s.odds)} depuis ${depuis}) : encore plus de marge pour nous.`);
+      phrases.push(`La cote grimpe (${cote(opts.mouvement.premiere)} → ${cote(s.odds)} depuis ${depuis}) : ${pronostics ? "le gain sera un peu plus gros." : "encore plus de marge pour nous."}`);
     } else if (d <= -0.02) {
       tendance = "baisse";
-      phrases.push(`La cote a baissé depuis ${depuis} (${cote(opts.mouvement.premiere)} → ${cote(s.odds)}) : l'avantage fond, mais il reste réel.`);
+      phrases.push(
+        pronostics
+          ? `La cote a baissé depuis ${depuis} (${cote(opts.mouvement.premiere)} → ${cote(s.odds)}) : le gain sera un peu plus petit.`
+          : `La cote a baissé depuis ${depuis} (${cote(opts.mouvement.premiere)} → ${cote(s.odds)}) : l'avantage fond, mais il reste réel.`,
+      );
     }
   }
 
@@ -111,7 +117,11 @@ export function avisSelection(
     }
   }
   if (mise > 0 && mise === miseBase && analyse?.verdict !== "prudence") {
-    phrases.push(`Cote de ${cote(s.odds)} pour un juste prix de ${cote(s.fairOdds)} (${pctSigne(s.edge)}) : je mise ${eur(mise)}, soit ${pct(ctx.total > 0 ? mise / ctx.total : 0, 2)} de ta bankroll.`);
+    phrases.push(
+      pronostics
+        ? `${Math.floor(s.fairProb * 100)} % de chances de gagner selon le marché, à une cote de ${cote(s.odds)} : je mise ${eur(mise)}, soit ${pct(ctx.total > 0 ? mise / ctx.total : 0, 2)} de ta bankroll.`
+        : `Cote de ${cote(s.odds)} pour un juste prix de ${cote(s.fairOdds)} (${pctSigne(s.edge)}) : je mise ${eur(mise)}, soit ${pct(ctx.total > 0 ? mise / ctx.total : 0, 2)} de ta bankroll.`,
+    );
   }
 
   // Décision sur le moment.
@@ -259,7 +269,7 @@ export function planDuJour(selections: Selection[], ctxInitial: ContexteMise, pa
       mise: avis.mise,
       miseBase: avis.miseBase,
       boost: avis.boost,
-      confiance: s.confidence,
+      confiance: indiceClassique(s, r),
       edge: s.edge,
       proba: s.fairProb,
       heure: avis.heure,
@@ -269,7 +279,10 @@ export function planDuJour(selections: Selection[], ctxInitial: ContexteMise, pa
   }
 
   // 2. Respect de l'argent en jeu maximum.
-  items.sort((a, b) => Date.parse(a.heure) - Date.parse(b.heure) || b.mise * b.edge - a.mise * a.edge);
+  // Classement : en pronostics, le plus probable d'abord ; en valeur, le meilleur gain attendu d'abord.
+  const pronostics = modeIndice(r) === "probabilite";
+  const merite = (i: ItemPlan) => (pronostics ? i.confiance : i.mise * i.edge);
+  items.sort((a, b) => Date.parse(a.heure) - Date.parse(b.heure) || merite(b) - merite(a));
   let reste = prot.expositionRestante;
   const retenus: ItemPlan[] = [];
   for (const it of items) {
@@ -287,7 +300,7 @@ export function planDuJour(selections: Selection[], ctxInitial: ContexteMise, pa
   const duJour = retenus.filter((i) => Date.parse(i.heure) < finJour);
   const plusTard = retenus.filter((i) => Date.parse(i.heure) >= finJour);
   const places = Math.max(0, limite - parisJoues);
-  const meilleurs = new Set([...duJour].sort((a, b) => b.mise * b.edge - a.mise * a.edge).slice(0, places).map((i) => i.id));
+  const meilleurs = new Set([...duJour].sort((a, b) => merite(b) - merite(a)).slice(0, places).map((i) => i.id));
   const aujourdhui = duJour.filter((i) => meilleurs.has(i.id));
   const verrouilles = duJour.filter((i) => !meilleurs.has(i.id));
   const sessions: Session[] = [];
@@ -333,7 +346,9 @@ export function planDuJour(selections: Selection[], ctxInitial: ContexteMise, pa
       message:
         `J'ai retenu ${n} pari${n > 1 ? "s" : ""} pour ${eur(total)} au total : ${morceaux.join(", ")}.` +
         (boostes ? ` ${boostes > 1 ? `${boostes} mises sont montées` : "Une mise est montée"} au-dessus du conseil de gestion, car la cote est exceptionnelle.` : "") +
-        ` Gain moyen attendu : ${eurSigne(gainAttendu)}.` +
+        (pronostics
+          ? ` Chance moyenne de gagner : ${Math.round(aujourdhui.reduce((t, i) => t + i.proba, 0) / n * 100)} %. Si tout passe : ${eurSigne(aujourdhui.reduce((t, i) => t + i.mise * (i.cote - 1), 0))}.`
+          : ` Gain moyen attendu : ${eurSigne(gainAttendu)}.`) +
         enPlus,
     };
   }

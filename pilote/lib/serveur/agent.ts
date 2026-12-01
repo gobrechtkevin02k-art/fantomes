@@ -6,7 +6,8 @@ import type { EtatApp, ScoreEvent, SportEvent } from "../types";
 import { calculerBankroll, protections } from "../engine/bankroll";
 import { planDuJour, recapDepuis, type Plan } from "../engine/conseiller";
 import { reglerParis } from "../engine/reglement";
-import { construireSelections } from "../engine/valeur";
+import { construireSelections, modeIndice } from "../engine/valeur";
+import { migrerReglages } from "../reglages";
 import { aHeure, cleJour, parties } from "../engine/temps";
 import { evaluerPariDirect, titreConseil, type Conseil } from "../engine/direct";
 import { droitsDe, type Droits } from "../offres";
@@ -30,6 +31,7 @@ export interface DetailPari {
   match: string;
   cote: number;
   mise: number;
+  proba?: number; // chance de gagner selon le marché (0-1)
 }
 
 export interface PlanResume {
@@ -92,6 +94,7 @@ export function resumerPlan(plan: Plan, jour: string, source: PlanResume["source
         match: i.selections.map((x) => `${x.home} – ${x.away}`).join(" + "),
         cote: Math.round(i.cote * 100) / 100,
         mise: i.mise,
+        proba: Math.round(i.proba * 1000) / 1000,
       })),
     })),
     calculeLe: new Date(maintenant).toISOString(),
@@ -127,6 +130,8 @@ export async function tacheProfil(
   droits: Droits = droitsDe("elite"),
   opts: OptionsTache = {},
 ): Promise<{ notifications: NotificationAgent[]; meta: MetaProfil }> {
+  // L'état synchronisé peut venir d'une ancienne version de l'appli : mêmes migrations que sur le téléphone.
+  etat = { ...etat, reglages: migrerReglages({ ...etat.reglages, versionReglages: etat.reglages.versionReglages ?? 1 }) };
   const meta: MetaProfil = {
     ...metaInitiale,
     plan: metaInitiale.plan ? { ...metaInitiale.plan, sessions: metaInitiale.plan.sessions.map((s) => ({ ...s })) } : undefined,
@@ -200,10 +205,14 @@ export async function tacheProfil(
         const maintenantAJouer = session.id.endsWith("maintenant");
         const autres = nouvelles.length - 1;
         if (maintenantAJouer) for (const x of meta.plan.sessions) if (x.id === session.id) x.envoye = true;
+        const pronostic = modeIndice(r) === "probabilite";
+        const coteTxt = String(d.cote).replace(".", ",");
         notifications.push({
-          titre: `💡 Nouvelle occasion : ${d.libelle}`,
+          titre: pronostic ? `💡 Nouveau pronostic : ${d.libelle}` : `💡 Nouvelle occasion : ${d.libelle}`,
           texte:
-            `${d.match} : Winamax paie ${String(d.cote).replace(".", ",")}, au-dessus du juste prix. Mise conseillée ${eur(d.mise)}, ` +
+            (pronostic && d.proba
+              ? `${d.match} : ${Math.floor(d.proba * 100)} % de chances de gagner selon le marché, cote Winamax ${coteTxt}. Mise conseillée ${eur(d.mise)}, `
+              : `${d.match} : Winamax paie ${coteTxt}, au-dessus du juste prix. Mise conseillée ${eur(d.mise)}, `) +
             (maintenantAJouer ? "à jouer maintenant." : `je te préviens à ${session.libelle}.`) +
             (autres > 0 ? ` (+${autres} autre${autres > 1 ? "s" : ""})` : ""),
           url: `/?rafraichir=1&session=${encodeURIComponent(session.id)}`,

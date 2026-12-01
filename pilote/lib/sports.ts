@@ -93,7 +93,12 @@ export function developperSports(sports: string[], actifs: { key: string; active
 const parCle = new Map(CATALOGUE.map((s) => [s.key, s]));
 
 export function nomSport(key: string, titreApi?: string): string {
-  return parCle.get(key)?.titre ?? titreApi ?? key;
+  const connu = parCle.get(key)?.titre ?? titreApi;
+  if (connu) return connu;
+  // Les tournois de tennis ont chacun leur clé (tennis_atp_aus_open_singles…).
+  if (key.startsWith("tennis_atp_")) return "Tennis ATP";
+  if (key.startsWith("tennis_wta_")) return "Tennis WTA";
+  return key;
 }
 
 export function emojiSport(key: string): string {

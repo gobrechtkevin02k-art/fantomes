@@ -4,10 +4,12 @@
 import type { Mode, Pari, Profil, Reglages, Selection } from "../types";
 import type { Protections } from "./bankroll";
 import { clamp } from "./proba";
-import { probaAjustee } from "./valeur";
+import { indiceClassique, modeIndice, probaAjustee } from "./valeur";
 
 export const FRACTION_KELLY: Record<Profil, number> = { prudent: 0.15, equilibre: 0.25, offensif: 0.35 };
 export const MISE_MAX_PCT: Record<Profil, number> = { prudent: 0.02, equilibre: 0.03, offensif: 0.05 };
+/** Mode pronostics : mise fixe, en part de la poche Classique (la cote est sous le juste prix, Kelly ne mise rien). */
+export const MISE_PRONO_PCT: Record<Profil, number> = { prudent: 0.01, equilibre: 0.02, offensif: 0.03 };
 export const LIBELLE_PROFIL: Record<Profil, string> = { prudent: "Prudent", equilibre: "Équilibré", offensif: "Offensif" };
 
 export interface ContexteMise {
@@ -67,6 +69,18 @@ export function miseClassique(sel: Selection, ctx: ContexteMise): ResultatMise {
   if (b) return b;
   const { profil } = ctx.reglages;
   const prudence = ctx.protections.prudence ? 0.5 : 1;
+  if (modeIndice(ctx.reglages) === "probabilite") {
+    const part = MISE_PRONO_PCT[profil] * prudence;
+    const poche = Math.max(0, ctx.poches.classique);
+    const plafond = ctx.total * MISE_MAX_PCT[profil] * prudence;
+    const brute = Math.min(poche * part, plafond);
+    return finaliser(
+      brute,
+      ctx,
+      "classique",
+      `Mise fixe : ${pct(part)} de la poche Classique (${eur(poche)}, profil ${LIBELLE_PROFIL[profil].toLowerCase()}${prudence < 1 ? ", mode prudence" : ""}). Chaque pronostic pèse pareil.`,
+    );
+  }
   const p = probaAjustee(sel);
   const k = kelly(p, sel.odds);
   const frac = FRACTION_KELLY[profil] * prudence;
@@ -118,31 +132,27 @@ export interface Recommandation {
 export function filtreClassique(s: Selection, r: Reglages, maintenant = Date.now(), horizonJours = 7): boolean {
   const c = r.classique;
   const h = (Date.parse(s.commence) - maintenant) / 3_600_000;
-  return (
-    r.marches.includes(s.market) &&
-    !s.suspect &&
-    s.odds >= c.coteMin &&
-    s.odds <= c.coteMax &&
-    s.edge >= c.edgeMin &&
-    s.confidence >= c.confianceMin &&
-    h > 0.1 &&
-    h <= horizonJours * 24
-  );
+  const commun = r.marches.includes(s.market) && !s.suspect && s.odds >= c.coteMin && h > 0.1 && h <= horizonJours * 24;
+  // Pronostics : seule compte la chance de gagner. Valeur : la cote doit battre le juste prix.
+  if (modeIndice(r) === "probabilite") return commun && indiceClassique(s, r) >= c.confianceMin;
+  return commun && s.odds <= c.coteMax && s.edge >= c.edgeMin && s.confidence >= c.confianceMin;
 }
 
 export function planClassique(selections: Selection[], ctx: ContexteMise, paris: Pari[], maintenant = Date.now()): Recommandation[] {
   const enCours = new Set(paris.filter((p) => p.statut === "en_cours").flatMap((p) => p.jambes.map((j) => j.eventId)));
   // Une seule sélection par match : on garde celle qui rapporte le plus en espérance.
   const meilleure = new Map<string, Recommandation>();
+  // Pronostics : le plus probable d'abord. Valeur : le meilleur gain attendu d'abord.
+  const pronostics = modeIndice(ctx.reglages) === "probabilite";
+  const score = (x: Recommandation) => (pronostics ? indiceClassique(x.selection, ctx.reglages) : x.gainAttendu || x.selection.edge * x.selection.confidence * 1e-4);
   for (const s of selections) {
     if (!filtreClassique(s, ctx.reglages, maintenant)) continue;
     const mise = miseClassique(s, ctx);
     const reco: Recommandation = { selection: s, mise, gainAttendu: mise.mise * s.edge, horsBudget: false, dejaJoue: enCours.has(s.eventId) };
     const prev = meilleure.get(s.eventId);
-    const score = (x: Recommandation) => x.gainAttendu || x.selection.edge * x.selection.confidence * 1e-4;
     if (!prev || score(reco) > score(prev)) meilleure.set(s.eventId, reco);
   }
-  const liste = [...meilleure.values()].sort((a, b) => b.gainAttendu - a.gainAttendu || b.selection.confidence - a.selection.confidence);
+  const liste = [...meilleure.values()].sort((a, b) => score(b) - score(a) || b.selection.confidence - a.selection.confidence);
   let reste = ctx.protections.expositionRestante;
   for (const r of liste) {
     if (r.dejaJoue || r.mise.mise <= 0) continue;

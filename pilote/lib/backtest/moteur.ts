@@ -5,7 +5,7 @@
 import type { Cloture, EtatApp, Pari, ScoreEvent, SportEvent } from "../types";
 import type { MatchHistorique, ParametresBacktest, RapportBacktest } from "./types";
 import { reglagesParDefaut } from "../reglages";
-import { construireSelections } from "../engine/valeur";
+import { construireSelections, indiceClassique } from "../engine/valeur";
 import { planClassique } from "../engine/mise";
 import { avisSelection } from "../engine/conseiller";
 import { calculerBankroll, protections } from "../engine/bankroll";
@@ -37,6 +37,7 @@ export function executerBacktest(tous: MatchHistorique[], p: ParametresBacktest,
     objectif: null,
     marches: ["h2h", "totals", "spreads"] as EtatApp["reglages"]["marches"],
     classique: { coteMin: p.coteMin, coteMax: p.coteMax, confianceMin: p.confianceMin, edgeMin: p.edgeMin },
+    indice: p.indice ?? "valeur",
     conseiller: { ...base.conseiller, conviction: p.conviction, fuseau: "Europe/Paris" },
   };
   const etat: Pick<EtatApp, "reglages" | "paris" | "mouvements"> = { reglages, paris: [], mouvements: [] };
@@ -112,7 +113,7 @@ export function executerBacktest(tous: MatchHistorique[], p: ParametresBacktest,
         mise: avis.mise,
         miseConseillee: avis.miseBase,
         boost: avis.boost,
-        confiance: s.confidence,
+        confiance: indiceClassique(s, reglages),
         edge: s.edge,
         probaEstimee: s.fairProb,
         statut: "en_cours",

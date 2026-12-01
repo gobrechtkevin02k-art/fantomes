@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { Pari, Reglages, Selection, SportEvent } from "../types";
 import { calculerBankroll, projection, protections, statistiques } from "./bankroll";
 import { evaluerCombo, meilleursCombosParTaille, proposerCombos } from "./combos";
-import { arrondir, kelly, miseClassique, miseJackpot, miseObjectif, type ContexteMise } from "./mise";
+import { arrondir, filtreClassique, kelly, miseClassique, miseJackpot, miseObjectif, type ContexteMise } from "./mise";
 import { devigMultiplicatif, devigPuissance, marge, phi } from "./proba";
 import { evaluerPari, reglerJambe } from "./reglement";
-import { construireSelections, indiceConfiance, probaAjustee } from "./valeur";
+import { construireSelections, indiceClassique, indiceConfiance, probaAjustee } from "./valeur";
 
 const MAINTENANT = Date.parse("2026-11-17T12:00:00Z");
 
@@ -26,6 +26,7 @@ const reglages = (r: Partial<Reglages> = {}): Reglages => ({
   objectifCote: { cible: 10, horizonJours: 7, jambesMax: 8, coteJambeMax: 3.5, confianceMin: 45 },
   jackpot: { coteMin: 20, cibleCombo: 100, misePct: 2 },
   pause: null,
+  indice: "valeur",
   conseiller: { conviction: true, boostMax: 1.5, attendreCompos: true, combineDuJour: false, analyseAuto: false, modeSimple: true, heureRecap: 7, alertesValeur: true, fuseau: "Europe/Paris" },
   ...r,
 });
@@ -346,5 +347,38 @@ describe("bankroll", () => {
     expect(pj.croissanceRequise).toBeGreaterThan(0.05);
     expect(pj.croissanceRequise).toBeLessThan(0.07);
     expect(pj.ambitieux).toBe(false);
+  });
+});
+
+describe("mode pronostics (indice = chance de gagner)", () => {
+  const pronos = (r: Partial<Reglages> = {}) => reglages({ indice: "probabilite", classique: { coteMin: 1.15, coteMax: 3.2, confianceMin: 70, edgeMin: 0.01 }, ...r });
+  // Favori à 80 % selon le marché, payé 1,20 par Winamax (sous le juste prix de 1,25).
+  const favori = (s: Partial<Selection> = {}) => selection({ odds: 1.2, fairProb: 0.8, fairOdds: 1.25, impliedProb: 1 / 1.2, edge: 0.8 * 1.2 - 1, confidence: 20, ...s });
+
+  it("l'indice est la chance de gagner, arrondie vers le bas", () => {
+    expect(indiceClassique(favori(), pronos())).toBe(80);
+    expect(indiceClassique(favori({ fairProb: 0.69957 }), pronos())).toBe(69.9);
+    expect(indiceClassique(favori(), reglages({ indice: "valeur" }))).toBe(20);
+  });
+
+  it("retient tout pronostic à 70 % et plus, même sous le juste prix, et écarte les autres", () => {
+    expect(filtreClassique(favori(), pronos(), MAINTENANT)).toBe(true);
+    expect(filtreClassique(favori({ fairProb: 0.65 }), pronos(), MAINTENANT)).toBe(false);
+    expect(filtreClassique(favori({ odds: 1.08 }), pronos(), MAINTENANT)).toBe(false); // cote minimum 1,15
+    expect(filtreClassique(favori({ suspect: true }), pronos(), MAINTENANT)).toBe(false);
+    // En mode valeur, ce même favori n'aurait jamais été proposé.
+    expect(filtreClassique(favori(), reglages({ indice: "valeur" }), MAINTENANT)).toBe(false);
+  });
+
+  it("mise fixe selon le profil, divisée par deux en mode prudence, rien si les garde-fous bloquent", () => {
+    const eq = miseClassique(favori(), ctx(pronos()));
+    expect(eq.mise).toBeGreaterThan(0);
+    const poche = ctx(pronos()).poches.classique;
+    expect(eq.mise).toBeCloseTo(arrondir(poche * 0.02, 0.1), 5);
+    const prudent = miseClassique(favori(), ctx(pronos({ profil: "prudent" })));
+    expect(prudent.mise).toBeLessThan(eq.mise);
+    const c = ctx(pronos());
+    expect(miseClassique(favori(), { ...c, protections: { ...c.protections, prudence: true } }).mise).toBeLessThan(eq.mise);
+    expect(miseClassique(favori(), { ...c, protections: { ...c.protections, bloque: true, raisons: ["Stop"] } }).mise).toBe(0);
   });
 });

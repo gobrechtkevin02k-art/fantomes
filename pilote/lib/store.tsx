@@ -5,10 +5,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { EtatApp, Mouvement, Pari, Reglages, ReleveSolde } from "./types";
 import { uid } from "./format";
-import { reglagesParDefaut } from "./reglages";
-import { ANCIENS_SPORTS_PAR_DEFAUT, SPORTS_PAR_DEFAUT } from "./sports";
+import { migrerReglages, reglagesParDefaut } from "./reglages";
 
-export { reglagesParDefaut };
+export { migrerReglages, reglagesParDefaut };
 
 const CLE = "pilote:etat:v1";
 
@@ -34,26 +33,13 @@ function fusionner(brut: unknown): EtatApp {
       objectifCote: { ...base.reglages.objectifCote, ...(r.objectifCote ?? {}) },
       jackpot: { ...base.reglages.jackpot, ...(r.jackpot ?? {}) },
       conseiller: { ...base.reglages.conseiller, ...(r.conseiller ?? {}) },
+      versionReglages: r.versionReglages ?? 1, // un état enregistré sans version vient d'avant les migrations
     }),
     paris: Array.isArray(e.paris) ? e.paris : [],
     releves: Array.isArray(e.releves) ? e.releves : [],
     mouvements: Array.isArray(e.mouvements) ? e.mouvements : [],
     onboarding: !!e.onboarding,
   };
-}
-
-const memesElements = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
-
-/**
- * Met à jour les réglages restés sur les anciennes valeurs par défaut : plus de championnats suivis,
- * et le 1N2 seul (Winamax ne fournit pas les autres marchés : les demander coûtait des crédits pour rien).
- * Les choix faits à la main ne sont pas touchés.
- */
-export function migrerReglages(r: Reglages): Reglages {
-  let out = r;
-  if (memesElements(r.sports, ANCIENS_SPORTS_PAR_DEFAUT)) out = { ...out, sports: [...SPORTS_PAR_DEFAUT] };
-  if (memesElements(r.marches, ["h2h", "totals"])) out = { ...out, marches: ["h2h"] };
-  return out;
 }
 
 const horodater = (e: EtatApp): EtatApp => ({ ...e, majLe: new Date().toISOString() });

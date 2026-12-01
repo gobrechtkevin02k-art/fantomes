@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import { useStore } from "@/lib/store";
 import { useCalculs, useDonnees } from "@/lib/donnees";
-import { FRACTION_KELLY, LIBELLE_PROFIL, MISE_MAX_PCT, planClassique } from "@/lib/engine/mise";
+import { FRACTION_KELLY, LIBELLE_PROFIL, MISE_MAX_PCT, MISE_PRONO_PCT, planClassique } from "@/lib/engine/mise";
 import { eur, pct } from "@/lib/format";
 import { emojiSport, nomSport } from "@/lib/sports";
 import { CarteSelection, ModalPari, type ProjetPari } from "@/components/Paris";
 import { Verrou } from "@/components/Offres";
 import { debutJour } from "@/lib/engine/temps";
+import { indiceClassique, modeIndice } from "@/lib/engine/valeur";
 import { Carte, Puces, Vide } from "@/components/ui";
 import { IcBouclier, IcChevron } from "@/components/Icones";
 
@@ -20,6 +21,7 @@ export default function Classique() {
   const [projet, setProjet] = useState<ProjetPari | null>(null);
   const [methode, setMethode] = useState(false);
   const r = etat.reglages;
+  const pronostics = modeIndice(r) === "probabilite";
 
   const plan = useMemo(() => planClassique(selections, ctx, etat.paris, maintenant), [selections, ctx, etat.paris, maintenant]);
   const sports = useMemo(() => [...new Set(plan.map((p) => p.selection.sportKey))], [plan]);
@@ -29,7 +31,7 @@ export default function Classique() {
   const visibles = new Set(
     plan
       .filter((p) => p.mise.mise > 0 && !p.dejaJoue)
-      .sort((a, b) => b.gainAttendu - a.gainAttendu)
+      .sort((a, b) => (pronostics ? indiceClassique(b.selection, r) - indiceClassique(a.selection, r) : b.gainAttendu - a.gainAttendu))
       .slice(0, places)
       .map((p) => p.selection.id),
   );
@@ -38,6 +40,8 @@ export default function Classique() {
   const jouables = liste.filter((p) => p.mise.mise > 0 && !p.horsBudget && !p.dejaJoue);
   const total = jouables.reduce((s, p) => s + p.mise.mise, 0);
   const attendu = jouables.reduce((s, p) => s + p.gainAttendu, 0);
+  const siToutPasse = jouables.reduce((s, p) => s + p.mise.mise * (p.selection.odds - 1), 0);
+  const chanceMoyenne = jouables.length ? jouables.reduce((s, p) => s + p.selection.fairProb, 0) / jouables.length : 0;
 
   return (
     <div className="space-y-4">
@@ -47,7 +51,11 @@ export default function Classique() {
         </div>
         <div>
           <h1 className="text-xl font-bold tracking-tight">Classique</h1>
-          <p className="text-[14px] text-doux">Faire grossir la bankroll sans prise de risque : uniquement des paris à valeur positive, mises calculées au centime.</p>
+          <p className="text-[14px] text-doux">
+            {pronostics
+              ? `Les pronostics les plus sûrs : tous les paris à ${r.classique.confianceMin} % de chances de gagner ou plus, avec une mise fixe et des garde-fous.`
+              : "Faire grossir la bankroll sans prise de risque : uniquement des paris à valeur positive, mises calculées au centime."}
+          </p>
         </div>
       </div>
 
@@ -62,16 +70,44 @@ export default function Classique() {
             <div className="num text-[17px] font-bold">{eur(total)}</div>
             <div className="num text-[11px] text-doux">reste {eur(prot.expositionRestante)} autorisés</div>
           </div>
-          <div>
-            <div className="text-[12px] text-doux">Gain attendu</div>
-            <div className="num text-[17px] font-bold text-positif">+{eur(attendu)}</div>
-            <div className="text-[11px] text-doux">en moyenne</div>
-          </div>
+          {pronostics ? (
+            <div>
+              <div className="text-[12px] text-doux">Si tout passe</div>
+              <div className="num text-[17px] font-bold text-positif">+{eur(siToutPasse)}</div>
+              <div className="num text-[11px] text-doux">{jouables.length ? `chance moy. ${Math.floor(chanceMoyenne * 100)} %` : "—"}</div>
+            </div>
+          ) : (
+            <div>
+              <div className="text-[12px] text-doux">Gain attendu</div>
+              <div className="num text-[17px] font-bold text-positif">+{eur(attendu)}</div>
+              <div className="text-[11px] text-doux">en moyenne</div>
+            </div>
+          )}
         </div>
         <button onClick={() => setMethode((m) => !m)} className="mt-3 flex items-center gap-1 text-[13px] font-medium text-doux hover:text-texte" aria-expanded={methode}>
           <IcChevron className={methode ? "rotate-90 transition" : "transition"} /> Comment Pilote choisit et mise
         </button>
-        {methode && (
+        {methode && pronostics && (
+          <div className="apparait mt-3 space-y-2 border-t border-ligne pt-3 text-[13px] leading-relaxed text-doux">
+            <p>
+              <strong className="text-texte">1. La chance de gagner.</strong> Pour chaque match, Pilote retire la marge de chaque bookmaker de référence (Pinnacle, Betfair, Betclic, Unibet…)
+              et en fait une moyenne pondérée : c&apos;est l&apos;estimation la plus fiable de la probabilité réelle de chaque issue. C&apos;est l&apos;indice affiché.
+            </p>
+            <p>
+              <strong className="text-texte">2. Le seuil.</strong> Tous les paris à {r.classique.confianceMin} % ou plus, avec une cote Winamax d&apos;au moins {String(r.classique.coteMin).replace(".", ",")}, sont
+              proposés (un seul par match).
+            </p>
+            <p>
+              <strong className="text-texte">3. La mise.</strong> Mise fixe de {pct(MISE_PRONO_PCT[r.profil], 0)} de la poche Classique (profil {LIBELLE_PROFIL[r.profil].toLowerCase()}), plafonnée à{" "}
+              {pct(MISE_MAX_PCT[r.profil], 0)} de la bankroll par pari et {r.expositionMax} % engagés au total. Limites de perte et mode prudence restent actifs.
+            </p>
+            <p>
+              <strong className="text-texte">À savoir.</strong> Winamax paie en général ces favoris un peu sous leur juste prix : on gagne souvent, mais chaque gain est petit, et une
+              défaite efface plusieurs victoires. Le mode « valeur » (Réglages) ne garde que les cotes au-dessus du juste prix.
+            </p>
+          </div>
+        )}
+        {methode && !pronostics && (
           <div className="apparait mt-3 space-y-2 border-t border-ligne pt-3 text-[13px] leading-relaxed text-doux">
             <p>
               <strong className="text-texte">1. Le juste prix.</strong> Pour chaque match, Pilote retire la marge de chaque bookmaker de référence (Pinnacle, Betfair, Betclic, Unibet…) et en
@@ -118,7 +154,9 @@ export default function Classique() {
         <Vide titre="Aucun pari Classique pour l'instant" icone={<IcBouclier />}>
           {prot.bloque
             ? prot.raisons.join(" ")
-            : `Aucune cote Winamax entre ${r.classique.coteMin} et ${r.classique.coteMax} n'offre au moins ${pct(r.classique.edgeMin)} d'avantage avec un indice ≥ ${r.classique.confianceMin}. Reviens plus tard : les cotes bougent toute la journée.`}
+            : pronostics
+              ? `Aucun match à venir n'a ${r.classique.confianceMin} % de chances ou plus avec une cote Winamax d'au moins ${String(r.classique.coteMin).replace(".", ",")}. Reviens plus tard : de nouveaux matchs arrivent chaque jour.`
+              : `Aucune cote Winamax entre ${r.classique.coteMin} et ${r.classique.coteMax} n'offre au moins ${pct(r.classique.edgeMin)} d'avantage avec un indice ≥ ${r.classique.confianceMin}. Reviens plus tard : les cotes bougent toute la journée.`}
         </Vide>
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -131,7 +169,7 @@ export default function Classique() {
       {reserves > 0 && (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-ligne p-4 text-[13px] text-doux">
           <span>
-            {reserves} autre{reserves > 1 ? "s" : ""} pari{reserves > 1 ? "s" : ""} à valeur positive aujourd&apos;hui
+            {reserves} autre{reserves > 1 ? "s" : ""} pari{reserves > 1 ? "s" : ""} {pronostics ? "retenu" : "à valeur positive"}{reserves > 1 && pronostics ? "s" : ""} aujourd&apos;hui
             {joues > 0 ? ` (tu as déjà joué ${joues} pari${joues > 1 ? "s" : ""})` : ""}.
           </span>
           <Verrou test={(d) => d.parisParJour > droits.parisParJour} className="shrink-0" />
