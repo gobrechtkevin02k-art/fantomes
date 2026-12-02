@@ -84,6 +84,44 @@ async function appeler<T>(chemin: string, params: Record<string, string>, ttl: n
 
 export const quota = () => dernierQuota;
 
+/**
+ * Diagnostic : cotes d'un marché « additionnel » (buteurs…) pour un match, sans cache.
+ * Ces marchés se demandent match par match ; le coût réel est renvoyé par The Odds API (x-requests-last).
+ */
+export async function diagnosticMarche(
+  sport: string,
+  evenement: string,
+  marche: string,
+  cible: { bookmakers?: string; regions?: string },
+): Promise<{ statut: number; cout: number | null; erreur?: string; bookmakers?: { key: string; issues: number; exemples: string[] }[] }> {
+  const params = new URLSearchParams({ markets: marche, oddsFormat: "decimal", dateFormat: "iso", apiKey: cleApi(), ...(cible.bookmakers ? { bookmakers: cible.bookmakers } : { regions: cible.regions ?? "eu" }) });
+  const res = await envoyerEspace(`${BASE}/sports/${sport}/events/${evenement}/odds?${params.toString()}`);
+  const rem = res.headers.get("x-requests-remaining");
+  const used = res.headers.get("x-requests-used");
+  if (rem !== null || used !== null) dernierQuota = { remaining: rem !== null ? Number(rem) : null, used: used !== null ? Number(used) : null };
+  const dernier = res.headers.get("x-requests-last");
+  const cout = dernier !== null ? Number(dernier) : null;
+  if (!res.ok) {
+    const j = (await res.json().catch(() => ({}))) as { message?: string };
+    return { statut: res.status, cout, erreur: j.message ?? String(res.status) };
+  }
+  const data = (await res.json()) as { bookmakers?: { key: string; markets: { key: string; outcomes: { name: string; description?: string; price: number }[] }[] }[] };
+  return {
+    statut: res.status,
+    cout,
+    bookmakers: (data.bookmakers ?? []).map((b) => {
+      const issues = b.markets.flatMap((m) => m.outcomes);
+      return { key: b.key, issues: issues.length, exemples: issues.slice(0, 4).map((o) => `${o.description ?? o.name} ${o.price}`) };
+    }),
+  };
+}
+
+/** Prochains matchs d'un sport (gratuit) : identifiant, équipes, date. */
+export async function prochainsMatchs(sport: string): Promise<{ id: string; home: string; away: string; commence: string }[]> {
+  const data = await appeler<{ id: string; home_team: string; away_team: string; commence_time: string }[]>(`/sports/${sport}/events`, { dateFormat: "iso" }, 20 * 60_000);
+  return data.map((e) => ({ id: e.id, home: e.home_team, away: e.away_team, commence: e.commence_time }));
+}
+
 interface ApiOutcome {
   name: string;
   price: number;
