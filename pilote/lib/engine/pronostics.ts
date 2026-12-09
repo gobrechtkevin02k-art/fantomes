@@ -1,5 +1,5 @@
 // Mode pronostics avec cote minimum par pari : les pronostics retenus (chaque sélection ≥ le seuil de chance)
-// sont regroupés en combinés qui atteignent la cote voulue (1,80 par défaut), jour par jour,
+// sont regroupés en combinés qui atteignent la cote voulue (1,50 par défaut), jour par jour,
 // en cherchant à chaque fois la combinaison qui a le plus de chances de passer.
 // Un pronostic déjà coté au-dessus de la cible reste un pari simple.
 
@@ -7,7 +7,7 @@ import type { Selection } from "../types";
 import { evaluerCombo, meilleursCombosParTaille, type Combo } from "./combos";
 import { cleJour } from "./temps";
 
-export const COTE_CIBLE_DEFAUT = 1.8;
+export const COTE_CIBLE_DEFAUT = 1.5;
 export const JAMBES_MAX_DEFAUT = 3;
 
 /**

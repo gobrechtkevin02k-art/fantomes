@@ -63,7 +63,8 @@ describe("pronostics regroupés à une cote minimum", () => {
   });
 
   it("le plan du jour propose des combinés à 1,80 construits avec des pronostics à 70 % et plus", () => {
-    const r: Reglages = { ...reglagesParDefaut(), bankrollInitiale: 500, conseiller: { ...reglagesParDefaut().conseiller, fuseau: TZ, attendreCompos: false } };
+    const base = reglagesParDefaut();
+    const r: Reglages = { ...base, bankrollInitiale: 500, classique: { ...base.classique, coteCible: 1.8 }, conseiller: { ...base.conseiller, fuseau: TZ, attendreCompos: false } };
     const bk = calculerBankroll({ reglages: r, paris: [], mouvements: [] });
     const ctx = { reglages: r, poches: bk.poches, total: bk.total, protections: protections(r, [], bk, T) };
     const plan = planDuJour([...legs, fav("g", 1.1, 0.6, "2026-12-02T19:00:00Z")], ctx, [], T, {});
@@ -77,5 +78,14 @@ describe("pronostics regroupés à une cote minimum", () => {
     expect(combine?.message).toMatch(/Combiné de \d pronostics/);
     expect(combine?.message).toMatch(/% de chances que tout passe/);
     expect(plan.message).toMatch(/Si tout passe/);
+  });
+
+  it("par défaut, la cote minimum est 1,50 : des combinés de 2 sélections, donc plus de paris", () => {
+    const base = reglagesParDefaut();
+    expect(base.classique.coteCible).toBe(1.5);
+    const paris = combinerPronostics(legs, base.classique.coteCible!, base.classique.jambesMax!, TZ);
+    for (const c of paris) expect(c.cote).toBeGreaterThanOrEqual(1.5);
+    expect(paris.filter((c) => c.jambes.length === 2).length).toBeGreaterThanOrEqual(2);
+    expect(paris.length).toBeGreaterThan(combinerPronostics(legs, 1.8, 3, TZ).length);
   });
 });
