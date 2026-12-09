@@ -69,7 +69,7 @@ function Objectif() {
 
 export default function Accueil() {
   const { etat } = useStore();
-  const { source, verifierResultats, notifier, maintenant } = useDonnees();
+  const { source, verifierResultats, notifier, maintenant, erreursApi } = useDonnees();
   const { bk, prot } = useCalculs();
 
   const [sessionCible, setSessionCible] = useState<string | null>(null);
@@ -90,6 +90,16 @@ export default function Accueil() {
 
   return (
     <div className="space-y-4">
+      {erreursApi.some((e) => /quota/i.test(e)) && (
+        <div className="flex items-start gap-3 rounded-2xl border border-negatif/30 bg-negatif/10 p-3.5 text-[13px] text-negatif">
+          <IcAlerte className="mt-0.5 shrink-0 text-base" />
+          <p>
+            <strong>Plus de crédits The Odds API :</strong> les cotes ne s&apos;actualisent plus, donc aucun pari ne peut être proposé. Prends l&apos;offre 20 000 crédits sur
+            the-odds-api.com (ou attends le 1er du mois pour l&apos;offre gratuite), puis remplace la clé dans Vercel si on t&apos;en envoie une nouvelle.
+          </p>
+        </div>
+      )}
+
       {source === "demo" && (
         <div className="flex items-start gap-3 rounded-2xl border border-jackpot/30 bg-jackpot/10 p-3.5 text-[13px] text-jackpot">
           <IcEclair className="mt-0.5 shrink-0 text-base" />

@@ -19,12 +19,12 @@ export function reglagesParDefaut(): Reglages {
     arrondi: 0.1,
     sports: SPORTS_PAR_DEFAUT,
     marches: ["h2h"], // Winamax ne fournit que le 1N2 dans les données de The Odds API
-    classique: { coteMin: 1.15, coteMax: 3.2, confianceMin: 70, edgeMin: 0.01, coteCible: 1.8, jambesMax: 3 },
+    classique: { coteMin: 1.15, coteMax: 3.2, confianceMin: 70, edgeMin: 0.01, coteCible: 1.5, jambesMax: 3 },
     objectifCote: { cible: 10, horizonJours: 7, jambesMax: 8, coteJambeMax: 3.5, confianceMin: 45 },
     jackpot: { coteMin: 20, cibleCombo: 100, misePct: 2 },
     pause: null,
     indice: "probabilite",
-    versionReglages: 3,
+    versionReglages: 4,
     conseiller: {
       conviction: true,
       boostMax: 1.5,
@@ -55,6 +55,7 @@ const memesElements = (a: readonly string[], b: readonly string[]) => a.length =
  * - Version 2 : l'indice du mode Classique devient la chance de gagner (pronostics à 70 % et plus,
  *   cote minimum 1,15), à la place de la probabilité que la cote soit au-dessus du juste prix.
  * - Version 3 : en pronostics, chaque pari vise une cote d'au moins 1,80 (combinés de 3 sélections au plus).
+ * - Version 4 : cette cote minimum passe à 1,50.
  */
 export function migrerReglages(r: Reglages): Reglages {
   let out = r;
@@ -72,6 +73,11 @@ export function migrerReglages(r: Reglages): Reglages {
   // Version 3 : en pronostics, chaque pari (simple ou combiné) vise une cote d'au moins 1,80.
   if ((out.versionReglages ?? 1) < 3) {
     out = { ...out, classique: { ...out.classique, coteCible: out.classique.coteCible ?? 1.8, jambesMax: out.classique.jambesMax ?? 3 }, versionReglages: 3 };
+  }
+  // Version 4 : cote minimum par pari ramenée à 1,50 (des combinés de 2 sélections, plus de paris proposés).
+  if ((out.versionReglages ?? 1) < 4) {
+    const c = out.classique;
+    out = { ...out, classique: { ...c, coteCible: c.coteCible === 1.8 ? 1.5 : c.coteCible }, versionReglages: 4 };
   }
   return out;
 }

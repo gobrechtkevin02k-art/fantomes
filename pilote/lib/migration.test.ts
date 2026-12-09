@@ -23,3 +23,16 @@ describe("migration des réglages et championnats", () => {
     expect(developperSports(["tennis_wta"], [])).toEqual([]);
   });
 });
+
+describe("migration v4 : cote minimum par pari à 1,50", () => {
+  it("passe 1,80 à 1,50 une seule fois, sans toucher à un autre choix", () => {
+    const base = reglagesParDefaut();
+    const v3 = { ...base, versionReglages: 3, classique: { ...base.classique, coteCible: 1.8 } };
+    expect(migrerReglages(v3).classique.coteCible).toBe(1.5);
+    const perso = { ...base, versionReglages: 3, classique: { ...base.classique, coteCible: 2.2 } };
+    expect(migrerReglages(perso).classique.coteCible).toBe(2.2);
+    // Après migration, remettre 1,80 à la main reste possible.
+    const apres = { ...migrerReglages(v3), classique: { ...base.classique, coteCible: 1.8 } };
+    expect(migrerReglages(apres).classique.coteCible).toBe(1.8);
+  });
+});

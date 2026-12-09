@@ -135,7 +135,7 @@ describe("alertes occasions (surveillance dans la journée)", () => {
     expect(a.meta.occasions?.cles.length).toBeGreaterThan(0);
   });
 
-  it("annonce un combiné à 1,80 construit avec des pronostics à 70 % et plus", async () => {
+  it("annonce un combiné à 1,50 minimum construit avec des pronostics à 70 % et plus", async () => {
     // Trois favoris NBA ce soir, payés 1,25 par Winamax, environ 75 % de chances chacun selon Pinnacle.
     const match = (id: string, heure: string): SportEvent => ({
       id,
@@ -154,7 +154,8 @@ describe("alertes occasions (surveillance dans la journée)", () => {
     const a = await tacheProfil(etat(), vide(), t, depsSoir, droitsDe("pro"), { scan: true });
     const alertes = occasions(a.notifications);
     expect(alertes).toHaveLength(1);
-    expect(alertes[0].titre).toMatch(/Nouveau combiné à 1,9\d/);
+    // Par défaut, cote minimum 1,50 : deux favoris à 1,25 suffisent (1,25 × 1,25 = 1,56).
+    expect(alertes[0].titre).toMatch(/Nouveau combiné à 1,56/);
     expect(alertes[0].texte).toMatch(/\d+ % de chances que tout passe/);
     expect(alertes[0].texte).toMatch(/Mise conseillée/);
   });
